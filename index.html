@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>행복자 장비</title>
-<meta name="theme-color" content="#7a1530">
+<meta name="theme-color" content="#93472b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
@@ -17,16 +17,16 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#141012);--ink:light-dark(#1b1416,#f3eef0);--mute:light-dark(#6d6266,#b3a8ac);
 --line:light-dark(#e8e1e3,#352c30);--soft:light-dark(#f7f3f4,#1f191b);
---red:#7a1530;--red2:light-dark(#7a1530,#c84a6a);--tape:#f4c430;--bad:light-dark(#c0261d,#ff7b6e);--ok:light-dark(#1f7a4d,#5fd39a)}
+--red:#93472b;--red2:light-dark(#93472b,#e0956f);--leaf:#3a8a1e;--tape:#f4c430;--bad:light-dark(#c0261d,#ff7b6e);--ok:light-dark(#1f7a4d,#5fd39a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
 header{background:var(--red);color:#fff;padding:18px max(16px,4vw) 0}
 header h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0 0 4px;font-weight:700}
-header p{margin:0 0 14px;color:#f3d6dd;font-size:15px}
+header p{margin:0 0 14px;color:#f6e3d8;font-size:15px}
 nav{display:flex;gap:4px;overflow-x:auto}
-nav button{flex:none;background:none;border:0;color:#f3d6dd;font:inherit;font-weight:600;padding:12px 14px;min-height:44px;border-radius:10px 10px 0 0;cursor:pointer}
+nav button{flex:none;background:none;border:0;color:#f6e3d8;font:inherit;font-weight:600;padding:12px 14px;min-height:44px;border-radius:10px 10px 0 0;cursor:pointer}
 nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 main{padding:18px max(16px,4vw) 48px;max-width:1240px;margin:0 auto}
 h2{font-size:22px;line-height:1.2;margin:8px 0 12px}
@@ -97,7 +97,7 @@ dialog::backdrop{background:#0008}
 .more{font-size:11px;color:var(--mute)}
 .day .warn{position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:var(--bad)}
 @media(min-width:700px){.day{min-height:96px;padding:4px}.ev{font-size:13px}}
-.live{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#f3d6dd}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#f6e3d8}
 .live i{width:8px;height:8px;border-radius:50%;background:#9a8a8e}
 .live.on i{background:#5fd39a}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
@@ -107,6 +107,8 @@ dialog::backdrop{background:#0008}
 textarea{font:inherit;font-size:16px;width:100%;min-height:90px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 </style>
 <style>
+.brand{display:flex;gap:12px;align-items:center}.logo{height:64px;width:auto;background:#fff;border-radius:12px;padding:4px 6px;flex:none}
+@media(max-width:420px){.logo{height:48px}}
 .meBtn{background:#ffffff22;color:#fff;border:1px solid #ffffff55;border-radius:99px;padding:6px 12px;font:inherit;font-size:14px;min-height:36px;cursor:pointer;max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .badge:not(:empty){display:inline-block;margin-left:4px;background:var(--tape);color:#231a00;border-radius:99px;font-size:12px;padding:0 6px;vertical-align:2px}
 nav{justify-content:space-between}nav button{flex:1 1 0}
@@ -142,7 +144,7 @@ li.done .tick>span{text-decoration:line-through;color:var(--mute)}
 .catbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:6px}
 .catbar button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;min-height:56px;font:inherit;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
 .catbar button span{font-size:13px;font-weight:400;color:var(--mute)}
-.catbar button.on{background:var(--red2);border-color:var(--red2);color:#fff}.catbar button.on span{color:#f3d6dd}
+.catbar button.on{background:var(--red2);border-color:var(--red2);color:#fff}.catbar button.on span{color:#f6e3d8}
 .who2{display:block;font-size:14px;color:var(--mute)}.who2 b{color:var(--ink);font-weight:600}
 .cbtn{font-size:14px;color:var(--red2);margin-top:6px;min-height:32px}
 .cprev{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -167,8 +169,8 @@ dialog{max-height:90vh}.dlg{max-height:90vh;overflow:auto}
 <body>
 <header>
   <div class="top">
-    <div><h1>행복자 장비</h1>
-    <p>어느 공연이 어떤 장비를 언제까지 쓰는지 함께 봅니다</p></div>
+    <div class="brand"><img src="logo.jpg" alt="행복자 The Blessed" class="logo"><div><h1>행복자 장비</h1>
+    <p>어느 공연이 어떤 장비를 언제까지 쓰는지 함께 봅니다</p></div></div>
     <div class="row" style="gap:8px"><span class="live" id="live"><i></i><span id="liveT">연결 중</span></span>
     <button class="meBtn" id="meBtn" hidden></button></div>
   </div>
@@ -186,7 +188,7 @@ dialog{max-height:90vh}.dlg{max-height:90vh;overflow:auto}
 <script>
 {
 const URL_='https://xhmutxfufewbbknzzlyb.supabase.co', KEY='sb_publishable_lNOVOixjgBjB33BpwGUkiA_mnZjbmNN', TEAM='team@haengbokja.app';
-const COLORS=['#7a1530','#1d5c8c','#2f7a52','#9a5a12','#5b3a8c','#0e6f7a','#a0306a','#4d5a1c'];
+const COLORS=['#93472b','#1d5c8c','#2f7a52','#9a5a12','#5b3a8c','#0e6f7a','#a0306a','#4d5a1c'];
 const CATS=['무대','조명','음향','공구'];
 const BLDG={무대:'B동'};
 const STAGES=['준비 중','장비 나감','공연 중','반납 완료'];
