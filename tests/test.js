@@ -51,6 +51,8 @@ const path=require('path');const OUT=process.env.OUT||'/tmp/t';
  await p.click('[data-iss-next] >> nth=0');await w();await p.click('[data-iss-prev] >> nth=0');await w();
  console.log('after cancel:',await p.evaluate(()=>window.__db().issues.map(x=>x.status).join(',')));
  await p.click('[data-iss-next] >> nth=0');await w();
+ await p.click('[data-ctog] >> nth=0');await p.fill('.cform input','부품 주문함, 금요일 도착');await sub('.cform');await w();
+ console.log('comments:',await p.evaluate(()=>window.__db().issue_comments.length));
  await p.screenshot({path:OUT+'/fix.png',fullPage:true});
  await p.click('nav [data-v=cal]');await w();await p.screenshot({path:OUT+'/cal.png',fullPage:true});
  await p.locator('[data-day]').nth(20).click();await w();await p.screenshot({path:OUT+'/day.png'});await p.click('[data-close]');

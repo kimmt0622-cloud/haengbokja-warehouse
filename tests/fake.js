@@ -1,5 +1,5 @@
 window.supabase={createClient(){
- const db={items:[],shows:[],bookings:[],logs:[],issues:[],notes:[]};let n=1;const subs=[];window.__db=()=>db;
+ const db={items:[],shows:[],bookings:[],logs:[],issues:[],notes:[],issue_comments:[]};let n=1;const subs=[];window.__db=()=>db;
  const fire=()=>subs.forEach(f=>f());
  const defs={bookings:{state:'예약'},issues:{status:'접수'},shows:{stage:'준비 중'},notes:{done:false},items:{bldg:'A동',parts:'',memo:'',loc:''}};
  function q(t){let op='select',row=null,ids=null,ret=false;const p={

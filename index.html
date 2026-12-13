@@ -131,6 +131,12 @@ li.done .tick>span{text-decoration:line-through;color:var(--mute)}
 .sticky{position:sticky;bottom:-18px;background:var(--bg);padding:12px 0;margin-bottom:-6px;border-top:1px solid var(--line)}
 .pickc{padding:8px 12px;font-size:15px;color:var(--ink);display:inline-flex;gap:6px;align-items:center;cursor:pointer;margin:0}
 .nowrap{white-space:nowrap}
+.who2{display:block;font-size:14px;color:var(--mute)}.who2 b{color:var(--ink);font-weight:600}
+.cbtn{font-size:14px;color:var(--red2);margin-top:6px;min-height:32px}
+.cprev{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmts{display:block;margin-top:6px;border-left:3px solid var(--line);padding-left:10px}
+.cmt{display:flex;justify-content:space-between;gap:6px;font-size:15px;padding:4px 0}
+.cform{display:flex;gap:6px;margin-top:6px}.cform input{flex:1}
 .thumb{width:52px;height:52px;border-radius:10px;object-fit:cover;background:var(--soft);flex:none;display:block}
 .thumb.ph{display:grid;place-items:center;color:var(--mute);font-size:12px;border:1px dashed var(--line)}
 .iname{display:flex;gap:10px;align-items:center}
@@ -189,7 +195,7 @@ let me='';try{me=localStorage.getItem('hbj-me')||''}catch(e){}
 if(!window.supabase){main.innerHTML='<div class="empty">인터넷 연결을 확인하고 다시 열어 주세요.</div>'}
 else{
 const sb=window.supabase.createClient(URL_,KEY,{auth:{persistSession:true,autoRefreshToken:true}});
-let items=[],shows=[],bookings=[],logs=[],issues=[],notes=[];
+let items=[],shows=[],bookings=[],logs=[],issues=[],notes=[],cmts=[];const openC=new Set();
 let view='cal',showId=null,q='',cat='전체',bl='전체',calM=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);
 const showOf=id=>shows.find(s=>s.id===id)||{name:'(지운 공연)',color:'#888888',sm:'',lead:''};
 const itemOf=id=>items.find(i=>i.id===id)||{name:'(지운 장비)',total:0,cat:'기타'};
@@ -257,9 +263,10 @@ async function load(){
     sb.from('bookings').select('*').order('date_from'),
     sb.from('logs').select('*').order('at',{ascending:false}).limit(30),
     sb.from('issues').select('*').order('created_at',{ascending:false}),
-    sb.from('notes').select('*').order('created_at',{ascending:false})]);
+    sb.from('notes').select('*').order('created_at',{ascending:false}),
+    sb.from('issue_comments').select('*').order('created_at')]);
   if(r.some(x=>x.error)){liveT.textContent='불러오기 실패';live.classList.remove('on');return}
-  [items,shows,bookings,logs,issues,notes]=r.map(x=>x.data);
+  [items,shows,bookings,logs,issues,notes,cmts]=r.map(x=>x.data);
   render();
 }
 let timer;const reload=()=>{clearTimeout(timer);timer=setTimeout(load,150)};
@@ -267,7 +274,7 @@ let chan;
 function subscribe(){
   if(chan)sb.removeChannel(chan);
   chan=sb.channel('all');
-  for(const t of ['items','shows','bookings','logs','issues','notes'])chan.on('postgres_changes',{event:'*',schema:'public',table:t},reload);
+  for(const t of ['items','shows','bookings','logs','issues','notes','issue_comments'])chan.on('postgres_changes',{event:'*',schema:'public',table:t},reload);
   chan.subscribe(s=>{const on=s==='SUBSCRIBED';live.classList.toggle('on',on);liveT.textContent=on?'실시간':'다시 연결 중'});
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!nav.hidden)load()});
@@ -454,7 +461,10 @@ function itemForm(it={}){
 function issueLi(x){
   const it=itemOf(x.item_id),next=x.status==='접수'?'수리 시작':x.status==='수리 중'?'완료':null;
   return `<li><span><b>${esc(it.name)}</b> <span class="chip ${x.status==='완료'?'':'bad'}">${x.kind} ${x.qty}개</span><br>
-    ${x.parts?`<span>${esc(x.parts)}</span><br>`:''}${x.note?`<span class="mute">${esc(x.note)}</span><br>`:''}${x.due&&x.status!=='완료'?`<span class="chip ${D(x.due)<=add(TODAY,3)?'out':''}">${D(x.due)<TODAY?'늦음 · ':''}${fmt(x.due)}까지 필요</span><br>`:''}${x.photos&&x.photos.length?`<span class="phs">${x.photos.map(p=>`<img class="thumb" src="${esc(photoUrl(p))}" alt="" data-zoom="${esc(p)}" style="cursor:zoom-in">`).join('')}</span>`:''}<span class="mute">${esc(x.who)} · ${ago(x.created_at)}${x.status==='완료'&&x.done_at?' · 완료 '+ago(x.done_at):''}</span></span>
+    ${x.parts?`<span>${esc(x.parts)}</span><br>`:''}${x.note?`<span class="mute">${esc(x.note)}</span><br>`:''}${x.due&&x.status!=='완료'?`<span class="chip ${D(x.due)<=add(TODAY,3)?'out':''}">${D(x.due)<TODAY?'늦음 · ':''}${fmt(x.due)}까지 필요</span><br>`:''}${x.photos&&x.photos.length?`<span class="phs">${x.photos.map(p=>`<img class="thumb" src="${esc(photoUrl(p))}" alt="" data-zoom="${esc(p)}" style="cursor:zoom-in">`).join('')}</span>`:''}<span class="who2"><b>접수</b> ${esc(x.who||'모름')} · ${ago(x.created_at)}${x.handler&&x.status!=='접수'?` <br><b>${x.status==='완료'?'수리함':'수리 맡음'}</b> ${esc(x.handler)}${x.status==='완료'&&x.done_at?' · '+ago(x.done_at):''}`:''}</span>
+    ${(()=>{const cs=cmts.filter(c=>c.issue_id===x.id),op=openC.has(x.id);
+      return `<button class="link cbtn" data-ctog="${x.id}">댓글 ${cs.length||''}${op?' 접기':''}</button>${op?`<span class="cmts">${cs.map(c=>`<span class="cmt"><span>${esc(c.body)}<br><span class="mute">${esc(c.who)} · ${ago(c.created_at)}</span></span><button class="x" data-del-c="${c.id}" aria-label="댓글 지우기">×</button></span>`).join('')}
+      <form class="cform" data-issue="${x.id}"><input id="c-${x.id}" placeholder="예: 부품 주문함, 금요일 도착" maxlength="200"><button class="btn sm">달기</button></form></span>`:(cs.length?`<span class="mute cprev">${esc(cs[cs.length-1].who)}: ${esc(cs[cs.length-1].body)}</span>`:'')}`})()}</span>
     <span class="row" style="gap:6px;justify-content:flex-end;align-items:flex-start"><span class="chip">${x.status}</span>${next?`<button class="btn ghost sm" data-iss-next="${x.id}">${next}</button>`:''}${x.status!=='접수'?`<button class="btn ghost sm" data-iss-prev="${x.id}">${x.status==='수리 중'?'취소':'되돌리기'}</button>`:''}</span></li>`;
 }
 function fixView(){
@@ -567,8 +577,10 @@ document.addEventListener('click',async e=>{
     const {error}=await sb.from('issues').update({status:ns,done_at:null}).eq('id',x.id);
     if(!error){x.status=ns;x.done_at=null;logIt(`${itemOf(x.item_id).name} 수리 ${ns}으로 되돌림`);render()}else t.disabled=false;return}
   if(d.issNext){const x=issues.find(i=>i.id===d.issNext),ns=x.status==='접수'?'수리 중':'완료';t.disabled=true;
-    const {error}=await sb.from('issues').update({status:ns,done_at:ns==='완료'?nowISO():null}).eq('id',x.id);
-    if(!error){x.status=ns;if(ns==='완료')x.done_at=nowISO();logIt(`${itemOf(x.item_id).name} ${ns==='완료'?'수리 완료':'수리 시작'}`);render()}else t.disabled=false;return}
+    const {error}=await sb.from('issues').update({status:ns,done_at:ns==='완료'?nowISO():null,handler:me}).eq('id',x.id);
+    if(!error){x.status=ns;x.handler=me;if(ns==='완료')x.done_at=nowISO();logIt(`${itemOf(x.item_id).name} ${ns==='완료'?'수리 완료':'수리 시작'}`);render()}else t.disabled=false;return}
+  if(d.ctog){openC.has(d.ctog)?openC.delete(d.ctog):openC.add(d.ctog);render();if(openC.has(d.ctog))$('c-'+d.ctog)?.focus();return}
+  if(d.delC){await sb.from('issue_comments').delete().eq('id',d.delC);load();return}
   if(d.delNote){await sb.from('notes').delete().eq('id',d.delNote);load();return}
   if(d.delB){const b=bookings.find(x=>x.id===d.delB);return confirmBox(`${esc(showOf(b.show_id).name)}에서 ${esc(itemOf(b.item_id).name)} ${b.qty}개를 빼요.`,async()=>{await sb.from('bookings').delete().eq('id',b.id);logIt(`${showOf(b.show_id).name} · ${itemOf(b.item_id).name} 뺌`)})}
   if(d.delItem){const it=itemOf(d.delItem);return confirmBox(`${esc(it.name)}와 이 장비의 예약·수리 기록이 모두 지워져요.`,async()=>{await sb.from('items').delete().eq('id',it.id);logIt(`장비 지움: ${it.name}`)})}
@@ -603,6 +615,12 @@ document.addEventListener('submit',async e=>{
     view='cal';enter();return;
   }
   if(f.id==='fme'){const n=v('mname');if(n){me=n;meBtn.textContent=n;try{localStorage.setItem('hbj-me',n)}catch(x){}}dlg.close();return}
+  if(f.classList.contains('cform')){
+    const inp=f.querySelector('input'),body=inp.value.trim();if(!body)return;btn.disabled=true;
+    const x=issues.find(i=>i.id===f.dataset.issue);
+    const {error}=await sb.from('issue_comments').insert({issue_id:x.id,body,who:me});btn.disabled=false;
+    if(!error){inp.value='';inp.blur();logIt(`${itemOf(x.item_id).name} 수리 댓글: ${body}`);load()}return;
+  }
   if(f.classList.contains('noteform')){
     const inp=f.querySelector('input'),body=inp.value.trim();if(!body)return;btn.disabled=true;
     const {error}=await sb.from('notes').insert({show_id:showId,kind:f.dataset.kind,body,who:me});btn.disabled=false;
