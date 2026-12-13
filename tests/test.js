@@ -48,6 +48,9 @@ const path=require('path');const OUT=process.env.OUT||'/tmp/t';
  console.log('stage after return:',await p.evaluate(()=>window.__db().shows.map(s=>s.stage).join(',')));
  // 수리, 달력
  await p.click('nav [data-v=fix]');await p.click('[data-new-iss]');await p.check('[name=xp] >> nth=0');await p.fill('#xd','2026-12-20');await p.fill('#xn','전원 안 들어옴');await sub('#fis');await w();
+ await p.click('[data-iss-next] >> nth=0');await w();await p.click('[data-iss-prev] >> nth=0');await w();
+ console.log('after cancel:',await p.evaluate(()=>window.__db().issues.map(x=>x.status).join(',')));
+ await p.click('[data-iss-next] >> nth=0');await w();
  await p.screenshot({path:OUT+'/fix.png',fullPage:true});
  await p.click('nav [data-v=cal]');await w();await p.screenshot({path:OUT+'/cal.png',fullPage:true});
  await p.locator('[data-day]').nth(20).click();await w();await p.screenshot({path:OUT+'/day.png'});await p.click('[data-close]');
