@@ -10,7 +10,7 @@ s=open(os.path.join(here,'..','index.html')).read()
 tag='<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>'
 s=s.replace(tag,'<script>\n'+open(os.path.join(here,'fake.js')).read()+seed+'</script>')
 s=s.replace("let me='';try{me=localStorage.getItem('hbj-me')||''}catch(e){}","let me='민태 (보기용)';try{me=localStorage.getItem('hbj-me')||me}catch(e){}")
-s=s.replace('<p>어느 공연이 어떤 장비를 언제까지 쓰는지 함께 봅니다</p>','<p>보기용 예시예요. 여기서 바꾼 건 저장되지 않아요.</p>')
+s=s.replace('<p>실시간 행복자 장비 현황공유</p>','<p>보기용 예시예요. 여기서 바꾼 건 저장되지 않아요.</p>')
 import re
 s=re.sub(r'(<title>[^<]*</title>)',lambda x:x.group(1)+'\n'+m,s,count=1)
 assert 'claude:search' in s and 'db.items.push' in s and 'issue_comments' in s
