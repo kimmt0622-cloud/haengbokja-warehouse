@@ -1,0 +1,26 @@
+const {chromium}=require('/opt/node-tools/node_modules/playwright');
+(async()=>{
+ const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});
+ const p=await b.newPage({viewport:{width:400,height:850}});
+ const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await p.route('**/supabase.js',r=>r.fulfill({path:'/tmp/t/fake.js',contentType:'text/javascript'}));
+ await p.route('**/fonts.googleapis.com/**',r=>r.abort());
+ await p.goto('file:///mnt/project-files/haengbokja-warehouse/app/index.html');
+ await p.fill('#lname','박도현 무대감독');await p.fill('#lpw','pw');await p.click('#login button');
+ await p.waitForTimeout(300);
+ await p.click('nav [data-v=items]');await p.click('[data-new=item]');
+ await p.fill('#iname','LED 파 조명');await p.fill('#icat','조명');await p.fill('#itot','10');await p.click('#fit button:not([type=button])');await p.waitForTimeout(300);
+ await p.click('nav [data-v=shows]');await p.click('[data-new=show]');await p.fill('#sname','봄날의 정원');await p.fill('#slead','이수진 팀장');await p.click('#fsh button:not([type=button])');await p.waitForTimeout(300);
+ await p.click('[data-new=show]');await p.fill('#sname','달빛 우체국');await p.click('#fsh button:not([type=button])');await p.waitForTimeout(300);
+ await p.click('nav [data-v=book]');await p.fill('#fq','6');await p.click('#fsave');await p.waitForTimeout(300);
+ await p.click('nav [data-v=book]');await p.selectOption('#fs',{label:'달빛 우체국'});await p.fill('#fq','6');
+ console.log('check:',await p.textContent('#chk'));
+ await p.click('#fsave');await p.waitForTimeout(300);
+ console.log('alert:',await p.locator('.alert').first().textContent().catch(()=>'none'));
+ await p.click('nav [data-v=shows]');await p.locator('[data-state]').first().click();await p.waitForTimeout(300);
+ await p.click('nav [data-v=items]');console.log('items:',await p.textContent('.item'));
+ await p.click('nav [data-v=board]');await p.waitForTimeout(200);await p.screenshot({path:'/tmp/t/cal.png'});await p.locator('[data-day]').nth(20).click();await p.waitForTimeout(200);await p.screenshot({path:'/tmp/t/day.png'});await p.click('[data-close]');
+ await p.screenshot({path:'/tmp/t/board.png',fullPage:true});
+ await p.click('nav [data-v=items]');await p.click('.item');await p.waitForTimeout(200);await p.screenshot({path:'/tmp/t/item.png'});
+ console.log('errors:',errs);await b.close();
+})();

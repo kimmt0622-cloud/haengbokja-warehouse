@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>행복자 장비창고</title>
+<meta name="theme-color" content="#7a1530">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#141012);--ink:light-dark(#1b1416,#f3eef0);--mute:light-dark(#6d6266,#b3a8ac);
+--line:light-dark(#e8e1e3,#352c30);--soft:light-dark(#f7f3f4,#1f191b);
+--red:#7a1530;--red2:light-dark(#7a1530,#c84a6a);--tape:#f4c430;--bad:light-dark(#c0261d,#ff7b6e);--ok:light-dark(#1f7a4d,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--red);color:#fff;padding:18px max(16px,4vw) 0}
+header h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0 0 4px;font-weight:700}
+header p{margin:0 0 14px;color:#f3d6dd;font-size:15px}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{flex:none;background:none;border:0;color:#f3d6dd;font:inherit;font-weight:600;padding:12px 14px;min-height:44px;border-radius:10px 10px 0 0;cursor:pointer}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{padding:18px max(16px,4vw) 48px;max-width:1240px;margin:0 auto}
+h2{font-size:22px;line-height:1.2;margin:8px 0 12px}
+h3{font-size:17px;margin:0}
+.sample{font-size:13px;color:var(--mute);margin:0 0 14px}
+button,input,select{font:inherit;font-size:16px}
+.btn{background:var(--red2);color:#fff;border:0;border-radius:10px;padding:10px 16px;min-height:44px;font-weight:600;cursor:pointer}
+.btn.ghost{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+:focus-visible{outline:3px solid var(--tape);outline-offset:2px}
+input,select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--bg)}
+.chip{display:inline-block;font-size:13px;padding:2px 9px;border-radius:99px;background:var(--soft);border:1px solid var(--line);white-space:nowrap}
+.chip.out{background:var(--tape);color:#231a00;border-color:var(--tape)}
+.chip.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
+.mute{color:var(--mute);font-size:14px}
+.alert{border-left:6px solid var(--bad);background:var(--soft);padding:12px 14px;border-radius:8px;margin:0 0 16px}
+.alert b{color:var(--bad)}
+/* 일정표 */
+.tl{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.tlhead,.tlrow{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr)}
+.tlhead{background:var(--soft);font-size:13px;color:var(--mute)}
+.weeks{position:relative;height:28px}
+.weeks span{position:absolute;top:5px;white-space:nowrap}
+.tlrow{border-top:1px solid var(--line);min-height:58px}
+.tlname{padding:8px 10px;font-size:14px;line-height:1.3;border-right:1px solid var(--line)}
+.tlname b{display:block;font-size:15px}
+.lane{position:relative}
+.bar{position:absolute;top:12px;height:34px;border-radius:8px;color:#fff;font-size:13px;padding:7px 8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;border:0;text-align:left;font-weight:600}
+.today{position:absolute;top:0;bottom:0;width:2px;background:var(--tape);z-index:1}
+/* 장비 표 */
+.list{display:grid;gap:8px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;background:var(--bg);text-align:left;color:inherit;width:100%}
+.meter{grid-column:1/-1;height:8px;border-radius:99px;background:var(--soft);overflow:hidden;display:flex}
+.meter i{display:block;height:100%}
+.who{grid-column:1/-1;font-size:14px;color:var(--mute)}
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0008}
+.dlg{padding:18px}
+.dlg h3{font-size:20px;margin-bottom:6px}
+.big{font-size:40px;font-weight:700;line-height:1}
+.check{margin-top:14px;padding:12px;border-radius:10px;background:var(--soft)}
+.check.no{outline:2px solid var(--bad)}
+.check.yes{outline:2px solid var(--ok)}
+.log{font-size:14px;display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.log li{display:flex;gap:8px;justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0}
+@media (prefers-reduced-motion:no-preference){.bar{transition:filter .15s}.bar:hover{filter:brightness(1.12)}}
+</style>
+<style>
+.login{max-width:420px;margin:24px auto}
+.err{color:var(--bad);font-size:14px;min-height:1.4em;margin:8px 0 0}
+@media(max-width:600px){.weeks span:nth-child(even){display:none}.tlhead,.tlrow{grid-template-columns:minmax(0,7.5em) minmax(0,1fr)}}
+.cal{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:18px}
+.calhd{display:flex;align-items:center;justify-content:space-between;padding:6px 8px;background:var(--soft)}
+.calhd b{font-size:19px}
+.calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.dow{font-size:13px;color:var(--mute);text-align:center;padding:4px 0;border-top:1px solid var(--line)}
+.dow:first-child{color:var(--bad)}
+.day{border:0;border-top:1px solid var(--line);border-left:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:74px;padding:3px 2px;text-align:left;font:inherit;cursor:pointer;display:flex;flex-direction:column;gap:2px;position:relative}
+.day:nth-child(7n+1){border-left:0}
+.day.other{opacity:.4}
+.day.isToday .dn{background:var(--tape);color:#231a00;border-radius:99px;padding:0 6px}
+.dn{font-size:13px;font-weight:600;align-self:flex-start}
+.ev{display:block;align-self:stretch;width:100%;font-size:11px;line-height:1.35;color:#fff;border-radius:4px;padding:0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.more{font-size:11px;color:var(--mute)}
+.day .warn{position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:var(--bad)}
+@media(min-width:700px){.day{min-height:96px;padding:4px}.ev{font-size:13px}}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#f3d6dd}
+.live i{width:8px;height:8px;border-radius:50%;background:#9a8a8e}
+.live.on i{background:#5fd39a}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.danger{background:var(--bad)}
+.empty{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--mute)}
+.sm{min-height:36px;padding:4px 10px;font-size:14px}
+textarea{font:inherit;font-size:16px;width:100%;min-height:90px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div><h1>행복자 장비창고</h1>
+    <p>어느 작품이 어떤 장비를 언제까지 쓰는지, 팀장과 무대감독이 함께 봅니다</p></div>
+    <span class="live" id="live"><i></i><span id="liveT">연결 중</span></span>
+  </div>
+  <nav role="tablist" id="nav" hidden>
+    <button role="tab" data-v="board" aria-selected="true">한눈에</button>
+    <button role="tab" data-v="items" aria-selected="false">장비</button>
+    <button role="tab" data-v="shows" aria-selected="false">작품</button>
+    <button role="tab" data-v="book" aria-selected="false">장비 잡기</button>
+    <button role="tab" data-v="me" aria-selected="false">내 정보</button>
+  </nav>
+</header>
+<main id="main"><p>불러오는 중…</p></main>
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+{
+const URL_='https://xhmutxfufewbbknzzlyb.supabase.co', KEY='sb_publishable_lNOVOixjgBjB33BpwGUkiA_mnZjbmNN', TEAM='team@haengbokja.app';
+const COLORS=['#7a1530','#1d5c8c','#2f7a52','#9a5a12','#5b3a8c','#0e6f7a','#a0306a','#4d5a1c'];
+const main=document.getElementById('main'),dlg=document.getElementById('dlg'),dlgBody=document.getElementById('dlgBody');
+const live=document.getElementById('live'),liveT=document.getElementById('liveT'),nav=document.getElementById('nav');
+const TODAY=(()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())})();
+const D=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+const S=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const fmt=s=>{const d=D(s);return `${d.getMonth()+1}월 ${d.getDate()}일`};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const col=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#7a1530';
+const ago=t=>{const m=Math.round((Date.now()-new Date(t))/6e4);if(m<1)return '방금';if(m<60)return m+'분 전';if(m<1440)return Math.round(m/60)+'시간 전';return Math.round(m/1440)+'일 전'};
+let me=''; try{me=localStorage.getItem('hbj-me')||''}catch(e){}
+
+if(!window.supabase){main.innerHTML='<div class="empty">인터넷 연결을 확인하고 다시 열어 주세요.</div>'}
+else{
+const sb=window.supabase.createClient(URL_,KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+let items=[],shows=[],bookings=[],logs=[],view='board',q='',cat='전체';
+const showOf=id=>shows.find(s=>s.id===id)||{name:'(지운 작품)',color:'#888',sm:'',lead:''};
+const itemOf=id=>items.find(i=>i.id===id)||{name:'(지운 장비)',total:0};
+const active=b=>b.state!=='반납';
+
+function peakUse(itemId,from,to,skip){
+  let peak=0,peakDay=from,who=[];
+  for(let d=D(from);d<=D(to);d=add(d,1)){
+    const on=bookings.filter(b=>b.id!==skip&&b.item_id===itemId&&active(b)&&D(b.date_from)<=d&&d<=D(b.date_to));
+    const n=on.reduce((a,b)=>a+b.qty,0);
+    if(n>peak){peak=n;peakDay=S(d);who=on}
+  }
+  return {peak,peakDay,who};
+}
+function conflicts(){
+  const out=[];
+  for(const it of items){
+    const bs=bookings.filter(b=>b.item_id===it.id&&active(b)&&D(b.date_to)>=TODAY);
+    if(!bs.length)continue;
+    const from=S(new Date(Math.max(TODAY,Math.min(...bs.map(b=>D(b.date_from)))))),to=S(new Date(Math.max(...bs.map(b=>D(b.date_to)))));
+    const p=peakUse(it.id,from,to);
+    if(p.peak>it.total)out.push({it,ds:p.peakDay,n:p.peak,who:p.who});
+  }
+  return out;
+}
+const nowOut=it=>bookings.filter(b=>b.item_id===it.id&&b.state==='나감');
+
+async function logIt(what){await sb.from('logs').insert({who:me,what})}
+async function load(){
+  const [a,b,c,d]=await Promise.all([
+    sb.from('items').select('*').order('cat').order('name'),
+    sb.from('shows').select('*').order('date_from'),
+    sb.from('bookings').select('*').order('date_from'),
+    sb.from('logs').select('*').order('at',{ascending:false}).limit(30)]);
+  const e=a.error||b.error||c.error||d.error;
+  if(e){liveT.textContent='불러오기 실패';live.classList.remove('on');return}
+  items=a.data;shows=b.data;bookings=c.data;logs=d.data;
+  render();
+}
+let timer;const reload=()=>{clearTimeout(timer);timer=setTimeout(load,150)};
+let chan;
+function subscribe(){
+  if(chan)sb.removeChannel(chan);
+  chan=sb.channel('all');
+  for(const t of ['items','shows','bookings','logs'])chan.on('postgres_changes',{event:'*',schema:'public',table:t},reload);
+  chan.subscribe(s=>{const on=s==='SUBSCRIBED';live.classList.toggle('on',on);liveT.textContent=on?'실시간 연결됨':'다시 연결 중'});
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&nav.hidden===false)load()});
+
+/* 로그인 */
+function loginView(){
+  nav.hidden=true;live.classList.remove('on');liveT.textContent='들어오기 전';
+  main.innerHTML=`<form class="card login" id="login">
+    <h2>들어가기</h2>
+    <label for="lname">이름과 맡은 일</label><input id="lname" autocomplete="name" placeholder="예: 박도현 무대감독" value="${esc(me)}">
+    <label for="lpw">팀 비밀번호</label><input id="lpw" type="password" autocomplete="current-password">
+    <p class="err" id="lerr"></p>
+    <button class="btn" style="width:100%">들어가기</button>
+    <p class="mute" style="margin:12px 0 0">한 번 들어오면 이 휴대폰에서는 계속 열려 있어요. 이름은 누가 무엇을 바꿨는지 기록에 남아요.</p>
+  </form>`;
+}
+async function start(){
+  const {data}=await sb.auth.getSession();
+  if(data.session&&me){nav.hidden=false;subscribe();load()}else loginView();
+}
+
+/* 화면 */
+function board(){
+  if(!shows.length)return `<h2>작품별 장비 사용 기간</h2><div class="empty">아직 작품이 없어요. 작품 칸에서 작품을 먼저 넣어 주세요.<br><br><button class="btn" data-go="shows">작품 넣으러 가기</button></div>`;
+  const start=add(TODAY,-7),days=56;
+  const pos=s=>Math.max(0,Math.min(100,(D(s)-start)/864e5/days*100));
+  const weeks=[];for(let i=0;i<days;i+=7){const d=add(start,i);weeks.push(`<span style="left:${i/days*100}%">${d.getMonth()+1}/${d.getDate()}</span>`)}
+  const vis=shows.filter(s=>D(s.date_to)>=start);
+  const rows=vis.map(s=>{
+    const l=pos(s.date_from),r=pos(S(add(D(s.date_to),1)));
+    const n=bookings.filter(b=>b.show_id===s.id).length;
+    return `<div class="tlrow"><div class="tlname"><b>${esc(s.name)}</b>${esc(s.sm||s.lead)}</div><div class="lane"><i class="today" style="left:${pos(S(TODAY))}%"></i>
+      <button class="bar" data-show="${s.id}" style="left:${l}%;width:${Math.max(r-l,4)}%;background:${col(s.color)}">${fmt(s.date_from)}~${fmt(s.date_to)} · 장비 ${n}종</button></div></div>`}).join('');
+  const cf=conflicts();
+  const back=bookings.filter(b=>b.state==='나감'&&D(b.date_to)<=add(TODAY,10)).sort((a,b)=>D(a.date_to)-D(b.date_to));
+  const go=bookings.filter(b=>b.state==='예약'&&D(b.date_from)<=add(TODAY,7)).sort((a,b)=>D(a.date_from)-D(b.date_from));
+  const li=(b,d,cls)=>`<li><span>${esc(itemOf(b.item_id).name)} ${b.qty}개 · ${esc(showOf(b.show_id).name)}</span><span class="chip ${cls}">${D(d)<TODAY?'지남 ':''}${fmt(d)}</span></li>`;
+  return `${calendar()}${cf.map(c=>`<div class="alert"><b>수량 모자람</b> ${esc(c.it.name)}: ${fmt(c.ds)}에 ${c.n}개가 잡혀 있는데 창고에는 ${c.it.total}개뿐이에요. ${c.who.map(b=>esc(showOf(b.show_id).name)+' '+b.qty+'개').join(', ')}</div>`).join('')}
+  <h2>작품별 기간 막대</h2>
+  <p class="sample">노란 세로줄이 오늘이에요. 막대를 누르면 그 작품이 잡은 장비가 보여요.</p>
+  <div class="tl"><div class="tlhead"><div class="tlname" style="border:0">작품</div><div class="weeks">${weeks.join('')}</div></div>${rows||'<div class="tlrow"><div class="tlname">이 기간 작품 없음</div><div></div></div>'}</div>
+  <div class="grid" style="margin-top:16px">
+    <div class="card"><h3>돌아올 장비</h3><p class="mute" style="margin:2px 0 0">열흘 안, 늦은 것 포함</p><ul class="log" style="margin-top:8px">${back.map(b=>li(b,b.date_to,'')).join('')||'<li>없음</li>'}</ul></div>
+    <div class="card"><h3>나갈 장비</h3><p class="mute" style="margin:2px 0 0">일주일 안</p><ul class="log" style="margin-top:8px">${go.map(b=>li(b,b.date_from,'out')).join('')||'<li>없음</li>'}</ul></div>
+    <div class="card"><h3>최근 기록</h3><ul class="log" style="margin-top:8px">${logs.slice(0,8).map(l=>`<li><span>${esc(l.what)}<br><span class="mute">${esc(l.who)}</span></span><span class="mute">${ago(l.at)}</span></li>`).join('')||'<li>없음</li>'}</ul></div>
+  </div>`;
+}
+function itemsView(){
+  const cats=['전체',...new Set(items.map(i=>i.cat))];
+  const list=items.filter(i=>(cat==='전체'||i.cat===cat)&&(i.name+i.loc+i.cat).includes(q));
+  return `<div class="top"><h2>장비 현황</h2><button class="btn" data-new="item">장비 넣기</button></div>
+  ${items.length?`<div class="row" style="margin-bottom:12px"><input id="q" placeholder="장비 이름이나 위치로 찾기" value="${esc(q)}" style="flex:1 1 220px">
+  <select id="cat" style="flex:0 1 140px">${cats.map(c=>`<option ${c===cat?'selected':''}>${esc(c)}</option>`).join('')}</select></div>`:''}
+  <div class="list">${list.map(it=>{
+    const out=nowOut(it),n=out.reduce((a,b)=>a+b.qty,0);
+    const next=bookings.filter(b=>b.item_id===it.id&&b.state==='예약').sort((a,b)=>D(a.date_from)-D(b.date_from))[0];
+    return `<button class="item" data-item="${it.id}">
+      <span><b>${esc(it.name)}</b> <span class="mute">${esc(it.cat)}${it.loc?' · '+esc(it.loc):''}</span></span>
+      <span class="chip ${n?'out':''} ${it.total-n<0?'bad':''}">창고 ${it.total-n} / ${it.total}</span>
+      <span class="meter">${out.map(b=>`<i style="width:${Math.min(100,b.qty/Math.max(it.total,1)*100)}%;background:${col(showOf(b.show_id).color)}"></i>`).join('')}</span>
+      <span class="who">${out.length?out.map(b=>`${esc(showOf(b.show_id).name)} ${b.qty}개 ${fmt(b.date_to)}까지`).join(', '):'지금 모두 창고에 있어요'}${next?` · 다음 예약 ${fmt(next.date_from)} ${esc(showOf(next.show_id).name)}`:''}</span>
+    </button>`}).join('')||`<div class="empty">${items.length?'찾는 장비가 없어요.':'아직 장비가 없어요. 장비 넣기를 눌러 주세요.'}</div>`}</div>`;
+}
+function showsView(){
+  const list=[...shows].sort((a,b)=>(D(b.date_to)>=TODAY)-(D(a.date_to)>=TODAY)||D(a.date_from)-D(b.date_from));
+  return `<div class="top"><h2>작품과 담당자</h2><button class="btn" data-new="show">작품 넣기</button></div>
+  ${list.length?`<div class="grid">${list.map(s=>{
+    const bs=bookings.filter(b=>b.show_id===s.id);const done=D(s.date_to)<TODAY;
+    return `<div class="card" style="border-top:6px solid ${col(s.color)};${done?'opacity:.7':''}">
+      <div class="top"><h3>${esc(s.name)}</h3><button class="btn ghost sm" data-edit-show="${s.id}">고치기</button></div>
+      <p class="mute" style="margin:4px 0 10px">${fmt(s.date_from)} ~ ${fmt(s.date_to)}${s.place?' · '+esc(s.place):''}${done?' · 끝남':''}</p>
+      <div class="row" style="margin-bottom:10px">${s.lead?`<span class="chip">${esc(s.lead)}</span>`:''}${s.sm?`<span class="chip">${esc(s.sm)}</span>`:''}</div>
+      <ul class="log">${bs.map(b=>bookingLi(b,'item')).join('')||'<li class="mute">잡은 장비 없음</li>'}</ul>
+      <button class="btn ghost sm" style="margin-top:10px" data-book-for="${s.id}">이 작품에 장비 잡기</button>
+    </div>`}).join('')}</div>`:'<div class="empty">아직 작품이 없어요. 작품 넣기를 눌러 주세요.</div>'}`;
+}
+function bookingLi(b,label){
+  const name=label==='item'?esc(itemOf(b.item_id).name):esc(showOf(b.show_id).name);
+  const next=b.state==='예약'?'내보냄':b.state==='나감'?'반납함':null;
+  return `<li><span>${name} ${b.qty}개<br><span class="mute">${fmt(b.date_from)}~${fmt(b.date_to)}</span></span>
+    <span class="row" style="gap:6px;justify-content:flex-end"><span class="chip ${b.state==='나감'?'out':''}">${b.state}</span>
+    ${next?`<button class="btn ghost sm" data-state="${b.id}">${next}</button>`:''}<button class="btn ghost sm" data-edit-b="${b.id}">고치기</button></span></li>`;
+}
+let preShow='';
+let calM=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);
+const DOW=['일','월','화','수','목','금','토'];
+function shortDays(){const set=new Set();for(const c of items){const bs=bookings.filter(b=>b.item_id===c.id&&active(b));const days=new Set();for(const b of bs)for(let d=D(b.date_from);d<=D(b.date_to);d=add(d,1))days.add(S(d));for(const ds of days){const n=bs.filter(b=>D(b.date_from)<=D(ds)&&D(ds)<=D(b.date_to)).reduce((a,b)=>a+b.qty,0);if(n>c.total)set.add(ds)}}return set}
+function calendar(){
+  const first=add(calM,-calM.getDay()),short=shortDays(),cells=[];
+  for(let i=0;i<42;i++){const d=add(first,i),ds=S(d);if(i>=35&&d.getMonth()!==calM.getMonth())break;
+    const on=shows.filter(s=>D(s.date_from)<=d&&d<=D(s.date_to));
+    cells.push(`<button class="day ${d.getMonth()!==calM.getMonth()?'other':''} ${ds===S(TODAY)?'isToday':''}" data-day="${ds}" aria-label="${d.getMonth()+1}월 ${d.getDate()}일, 작품 ${on.length}개">${short.has(ds)?'<i class="warn"></i>':''}<span class="dn">${d.getDate()}</span>${on.slice(0,3).map(s=>`<span class="ev" style="background:${col(s.color)}">${esc(s.name)}</span>`).join('')}${on.length>3?`<span class="more">+${on.length-3}</span>`:''}</button>`)}
+  return `<div class="cal"><div class="calhd"><button class="btn ghost sm" data-cal="-1" aria-label="이전 달">‹ 이전</button><b>${calM.getFullYear()}년 ${calM.getMonth()+1}월</b><button class="btn ghost sm" data-cal="1" aria-label="다음 달">다음 ›</button></div>
+  <div class="calgrid">${DOW.map(x=>`<div class="dow">${x}</div>`).join('')}${cells.join('')}</div></div>`;
+}
+const dayDlg=ds=>()=>{const d=D(ds);const on=shows.filter(s=>D(s.date_from)<=d&&d<=D(s.date_to));const bs=bookings.filter(b=>active(b)&&D(b.date_from)<=d&&d<=D(b.date_to));
+  const short=items.map(it=>({it,n:bs.filter(b=>b.item_id===it.id).reduce((a,b)=>a+b.qty,0)})).filter(x=>x.n>x.it.total);
+  return `<h3>${d.getMonth()+1}월 ${d.getDate()}일 ${DOW[d.getDay()]}요일</h3>${short.map(x=>`<div class="alert"><b>수량 모자람</b> ${esc(x.it.name)} ${x.n}개 잡힘, 창고 ${x.it.total}개</div>`).join('')}
+  ${on.map(s=>`<div class="card" style="border-left:6px solid ${col(s.color)};margin-bottom:10px"><b>${esc(s.name)}</b> <span class="mute">${esc([s.lead,s.sm].filter(Boolean).join(' · '))}</span>
+  <ul class="log" style="margin-top:6px">${bs.filter(b=>b.show_id===s.id).map(b=>bookingLi(b,'item')).join('')||'<li class="mute">잡은 장비 없음</li>'}</ul></div>`).join('')||'<p class="mute">이날 쓰는 작품이 없어요.</p>'}`};
+function bookView(){
+  if(!shows.length||!items.length)return `<h2>장비 잡기</h2><div class="empty">작품과 장비가 하나 이상 있어야 잡을 수 있어요.</div>`;
+  return `<h2>장비 잡기</h2>
+  <p class="sample">기간과 수량을 넣으면 그때 창고에 남는지 바로 알려 줘요.</p>
+  ${bookingForm({show_id:preShow||shows.find(s=>D(s.date_to)>=TODAY)?.id||shows[0].id,item_id:items[0].id,qty:1})}`;
+}
+function bookingForm(b){
+  const s=showOf(b.show_id);
+  return `<form id="fb" class="card" style="max-width:560px" data-id="${b.id||''}">
+    <label for="fs">작품</label><select id="fs">${shows.map(x=>`<option value="${x.id}" ${x.id===b.show_id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
+    <label for="fi">장비</label><select id="fi">${items.map(i=>`<option value="${i.id}" ${i.id===b.item_id?'selected':''}>${esc(i.name)} (전체 ${i.total})</option>`).join('')}</select>
+    <div class="row"><div style="flex:1 1 140px"><label for="ff">가져가는 날</label><input type="date" id="ff" value="${esc(b.date_from||s.date_from||'')}"></div>
+    <div style="flex:1 1 140px"><label for="ft">돌려주는 날</label><input type="date" id="ft" value="${esc(b.date_to||s.date_to||'')}"></div>
+    <div style="flex:0 1 110px"><label for="fq">수량</label><input type="number" id="fq" min="1" inputmode="numeric" value="${b.qty||1}"></div></div>
+    <div id="chk" class="check"></div>
+    <p class="err" id="ferr"></p>
+    <div class="row" style="margin-top:6px"><button class="btn" id="fsave">${b.id?'고친 내용 저장':'예약 넣기'}</button>
+    ${b.id?`<button type="button" class="btn ghost" data-close>취소</button><button type="button" class="btn danger" data-del-b="${b.id}">이 예약 지우기</button>`:''}</div>
+  </form>`;
+}
+function checkForm(){
+  const f=document.getElementById('fb');if(!f)return;
+  const it=itemOf(f.querySelector('#fi').value),from=f.querySelector('#ff').value,to=f.querySelector('#ft').value,qty=+f.querySelector('#fq').value||0;
+  const box=f.querySelector('#chk'),save=f.querySelector('#fsave');
+  if(!from||!to||D(to)<D(from)||qty<1){box.className='check no';box.textContent='날짜와 수량을 확인해 주세요. 돌려주는 날은 가져가는 날과 같거나 뒤여야 해요.';save.disabled=true;return}
+  const {peak,peakDay,who}=peakUse(it.id,from,to,f.dataset.id);
+  const left=it.total-peak;save.disabled=false;
+  if(qty<=left){box.className='check yes';box.innerHTML=`<b>가능해요.</b> 이 기간에 가장 적게 남을 때도 ${left}개가 창고에 있어요.`}
+  else{box.className='check no';box.innerHTML=`<b>${qty-Math.max(left,0)}개가 모자라요.</b> ${fmt(peakDay)}에 ${who.map(b=>`${esc(showOf(b.show_id).name)} ${b.qty}개`).join(', ')||'다른 예약'}가 잡혀 있어 ${Math.max(left,0)}개만 남아요. 그래도 넣으면 한눈에 화면에 모자람 경고가 떠요.`}
+}
+function meView(){
+  return `<h2>내 정보</h2><div class="card" style="max-width:480px">
+    <p style="margin:0 0 8px">지금 <b>${esc(me)}</b>(으)로 들어와 있어요.</p>
+    <label for="mname">이름 바꾸기</label><input id="mname" value="${esc(me)}">
+    <div class="row" style="margin-top:12px"><button class="btn" id="msave">저장</button><button class="btn ghost" id="mout">나가기</button></div>
+  </div>`;
+}
+function render(){
+  if(dlg.open&&dlg.dataset.kind==='view')reopen();
+  nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===view));
+  const f=document.activeElement;if(f&&main.contains(f)&&f.id&&f.id!=='q')return; /* 입력 중이면 화면을 덮지 않음 */
+  main.innerHTML={board,items:itemsView,shows:showsView,book:bookView,me:meView}[view]();
+  checkForm();
+}
+let lastDlg=null;
+function reopen(){if(lastDlg)lastDlg()}
+function openView(fn){lastDlg=fn;dlg.dataset.kind='view';dlgBody.innerHTML=fn()+`<div class="row" style="margin-top:14px"><button class="btn ghost" data-close>닫기</button></div>`;if(!dlg.open)dlg.showModal()}
+function openForm(html){lastDlg=null;dlg.dataset.kind='form';dlgBody.innerHTML=html;if(!dlg.open)dlg.showModal();checkForm()}
+const itemDlg=id=>()=>{const it=itemOf(id),n=nowOut(it).reduce((a,b)=>a+b.qty,0);const bs=bookings.filter(b=>b.item_id===id);
+  return `<div class="top"><h3>${esc(it.name)}</h3><button class="btn ghost sm" data-edit-item="${id}">고치기</button></div><p class="mute" style="margin:0 0 12px">${esc(it.cat)}${it.loc?' · '+esc(it.loc):''}${it.memo?' · '+esc(it.memo):''}</p>
+  <div class="row" style="gap:24px;margin-bottom:14px"><div><div class="big">${it.total-n}</div><span class="mute">지금 창고에</span></div><div><div class="big">${n}</div><span class="mute">밖에 나감</span></div></div>
+  <ul class="log">${bs.map(b=>bookingLi(b,'show')).join('')||'<li>예약 없음</li>'}</ul>`};
+const showDlg=id=>()=>{const s=showOf(id),bs=bookings.filter(b=>b.show_id===id);
+  return `<h3>${esc(s.name)}</h3><p class="mute" style="margin:0 0 10px">${fmt(s.date_from)} ~ ${fmt(s.date_to)}${s.place?' · '+esc(s.place):''}</p>
+  <div class="row" style="margin-bottom:12px">${s.lead?`<span class="chip">${esc(s.lead)}</span>`:''}${s.sm?`<span class="chip">${esc(s.sm)}</span>`:''}</div>
+  <ul class="log">${bs.map(b=>bookingLi(b,'item')).join('')||'<li>잡은 장비 없음</li>'}</ul>`};
+function itemForm(it={}){
+  return `<form id="fit" data-id="${it.id||''}"><h3>${it.id?'장비 고치기':'장비 넣기'}</h3>
+  <label for="iname">장비 이름</label><input id="iname" required value="${esc(it.name)}" placeholder="예: LED 파 조명">
+  <div class="row"><div style="flex:1 1 150px"><label for="icat">종류</label><input id="icat" list="cats" value="${esc(it.cat||'')}" placeholder="조명, 음향, 무대, 의상…">
+  <datalist id="cats">${[...new Set(['조명','음향','무대','소품','의상','전기','특수효과',...items.map(i=>i.cat)])].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+  <div style="flex:0 1 110px"><label for="itot">전체 수량</label><input id="itot" type="number" min="0" inputmode="numeric" value="${it.total??1}"></div></div>
+  <label for="iloc">창고 위치</label><input id="iloc" value="${esc(it.loc)}" placeholder="예: A동 2번 선반">
+  <label for="imemo">메모</label><input id="imemo" value="${esc(it.memo)}">
+  <p class="err" id="ferr"></p>
+  <div class="row"><button class="btn">저장</button><button type="button" class="btn ghost" data-close>취소</button>${it.id?`<button type="button" class="btn danger" data-del-item="${it.id}">장비 지우기</button>`:''}</div></form>`;
+}
+function showForm(s={}){
+  const c=s.color||COLORS[shows.length%COLORS.length];
+  return `<form id="fsh" data-id="${s.id||''}"><h3>${s.id?'작품 고치기':'작품 넣기'}</h3>
+  <label for="sname">작품 이름</label><input id="sname" required value="${esc(s.name)}">
+  <div class="row"><div style="flex:1 1 150px"><label for="slead">담당 팀장</label><input id="slead" value="${esc(s.lead)}"></div>
+  <div style="flex:1 1 150px"><label for="ssm">무대감독</label><input id="ssm" value="${esc(s.sm)}"></div></div>
+  <label for="splace">장소</label><input id="splace" value="${esc(s.place)}">
+  <div class="row"><div style="flex:1 1 140px"><label for="sfrom">장비 쓰기 시작</label><input id="sfrom" type="date" required value="${esc(s.date_from||S(TODAY))}"></div>
+  <div style="flex:1 1 140px"><label for="sto">끝</label><input id="sto" type="date" required value="${esc(s.date_to||S(add(TODAY,14)))}"></div></div>
+  <label>색</label><div class="row" id="scol">${COLORS.map(x=>`<button type="button" data-col="${x}" aria-label="색 ${x}" style="width:40px;height:40px;border-radius:50%;border:3px solid ${x===c?'var(--ink)':'transparent'};background:${x}"></button>`).join('')}</div>
+  <input type="hidden" id="scolor" value="${c}">
+  <p class="err" id="ferr"></p>
+  <div class="row"><button class="btn">저장</button><button type="button" class="btn ghost" data-close>취소</button>${s.id?`<button type="button" class="btn danger" data-del-show="${s.id}">작품 지우기</button>`:''}</div></form>`;
+}
+function confirmBox(msg,yes){
+  openForm(`<h3>정말 지울까요?</h3><p>${msg}</p><div class="row"><button class="btn danger" id="cyes">지우기</button><button class="btn ghost" data-close>취소</button></div>`);
+  document.getElementById('cyes').onclick=async()=>{await yes();dlg.close()};
+}
+const fail=(e)=>{const p=document.getElementById('ferr');if(p)p.textContent=e?'저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.':''};
+
+/* 이벤트 */
+nav.addEventListener('click',e=>{const b=e.target.closest('button');if(b){view=b.dataset.v;preShow='';document.activeElement.blur?.();render()}});
+dlg.addEventListener('close',()=>{lastDlg=null});
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('button');if(!t)return;
+  const d=t.dataset;
+  if('close' in d){dlg.close();return}
+  if(d.go){view=d.go;render();return}
+  if(d.cal){calM=new Date(calM.getFullYear(),calM.getMonth()+(+d.cal),1);render();return}
+  if(d.day)return openView(dayDlg(d.day));
+  if(d.show)return openView(showDlg(d.show));
+  if(d.item)return openView(itemDlg(d.item));
+  if(d.new==='item')return openForm(itemForm());
+  if(d.new==='show')return openForm(showForm());
+  if(d.editItem)return openForm(itemForm(itemOf(d.editItem)));
+  if(d.editShow)return openForm(showForm(showOf(d.editShow)));
+  if(d.editB)return openForm(bookingForm(bookings.find(b=>b.id===d.editB)));
+  if(d.bookFor){view='book';preShow=d.bookFor;render();return}
+  if(d.col){document.getElementById('scolor').value=d.col;document.querySelectorAll('#scol button').forEach(b=>b.style.borderColor=b.dataset.col===d.col?'var(--ink)':'transparent');return}
+  if(d.state){const b=bookings.find(x=>x.id===d.state);const ns=b.state==='예약'?'나감':'반납';
+    t.disabled=true;const {error}=await sb.from('bookings').update({state:ns,updated_by:me,updated_at:new Date().toISOString()}).eq('id',b.id);
+    if(!error){b.state=ns;logIt(`${showOf(b.show_id).name} · ${itemOf(b.item_id).name} ${b.qty}개 ${ns==='나감'?'내보냄':'반납함'}`);render()}else t.disabled=false;return}
+  if(d.delB){const b=bookings.find(x=>x.id===d.delB);return confirmBox(`${esc(showOf(b.show_id).name)}의 ${esc(itemOf(b.item_id).name)} ${b.qty}개 예약을 지워요.`,async()=>{await sb.from('bookings').delete().eq('id',b.id);logIt(`${showOf(b.show_id).name} · ${itemOf(b.item_id).name} 예약 지움`)})}
+  if(d.delItem){const it=itemOf(d.delItem);return confirmBox(`${esc(it.name)}와 이 장비의 예약 기록이 모두 지워져요.`,async()=>{await sb.from('items').delete().eq('id',it.id);logIt(`장비 지움: ${it.name}`)})}
+  if(d.delShow){const s=showOf(d.delShow);return confirmBox(`${esc(s.name)}와 이 작품이 잡은 장비 예약이 모두 지워져요.`,async()=>{await sb.from('shows').delete().eq('id',s.id);logIt(`작품 지움: ${s.name}`)})}
+  if(t.id==='msave'){const v=document.getElementById('mname').value.trim();if(v){me=v;try{localStorage.setItem('hbj-me',v)}catch(e){};t.textContent='저장됨'}return}
+  if(t.id==='mout'){await sb.auth.signOut();if(chan)sb.removeChannel(chan);loginView();return}
+});
+document.addEventListener('input',e=>{
+  const id=e.target.id;
+  if(id==='q'){q=e.target.value;const p=e.target.selectionStart;main.innerHTML=itemsView();const n=document.getElementById('q');n.focus();n.setSelectionRange(p,p)}
+  if(id==='cat'){cat=e.target.value;e.target.blur();render()}
+  if(['fi','ff','ft','fq'].includes(id))checkForm();
+  if(id==='fs'){const s=showOf(e.target.value),f=e.target.form;f.querySelector('#ff').value=s.date_from;f.querySelector('#ft').value=s.date_to;checkForm()}
+});
+document.addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target,v=id=>f.querySelector('#'+id).value.trim(),btn=f.querySelector('button:not([type=button])');
+  if(f.id==='login'){
+    const name=v('lname'),pw=f.querySelector('#lpw').value,err=document.getElementById('lerr');
+    if(!name){err.textContent='이름을 넣어 주세요.';return}
+    btn.disabled=true;err.textContent='';
+    const {error}=await sb.auth.signInWithPassword({email:TEAM,password:pw});
+    btn.disabled=false;
+    if(error){err.textContent='비밀번호가 맞지 않거나 연결이 안 됐어요.';return}
+    me=name;try{localStorage.setItem('hbj-me',name)}catch(x){}
+    nav.hidden=false;view='board';subscribe();load();return;
+  }
+  btn.disabled=true;let r,what;
+  if(f.id==='fb'){
+    const row={show_id:v('fs'),item_id:v('fi'),date_from:v('ff'),date_to:v('ft'),qty:+v('fq'),updated_by:me,updated_at:new Date().toISOString()};
+    r=f.dataset.id?await sb.from('bookings').update(row).eq('id',f.dataset.id):await sb.from('bookings').insert(row);
+    what=`${showOf(row.show_id).name} · ${itemOf(row.item_id).name} ${row.qty}개 ${f.dataset.id?'예약 고침':'예약'} (${fmt(row.date_from)}~${fmt(row.date_to)})`;
+    if(!r.error&&!f.dataset.id){view='board'}
+  }
+  if(f.id==='fit'){
+    const row={name:v('iname'),cat:v('icat')||'기타',total:Math.max(0,+v('itot')||0),loc:v('iloc'),memo:v('imemo')};
+    r=f.dataset.id?await sb.from('items').update(row).eq('id',f.dataset.id):await sb.from('items').insert(row);
+    what=`장비 ${f.dataset.id?'고침':'넣음'}: ${row.name} ${row.total}개`;
+  }
+  if(f.id==='fsh'){
+    const row={name:v('sname'),lead:v('slead'),sm:v('ssm'),place:v('splace'),date_from:v('sfrom'),date_to:v('sto'),color:v('scolor')};
+    if(D(row.date_to)<D(row.date_from)){btn.disabled=false;document.getElementById('ferr').textContent='끝 날짜가 시작보다 앞이에요.';return}
+    r=f.dataset.id?await sb.from('shows').update(row).eq('id',f.dataset.id):await sb.from('shows').insert(row);
+    what=`작품 ${f.dataset.id?'고침':'넣음'}: ${row.name}`;
+  }
+  btn.disabled=false;
+  if(r.error)return fail(r.error);
+  logIt(what);if(dlg.open)dlg.close();document.activeElement?.blur?.();load();
+});
+start();
+}
+}
+</script>
+</body>
+</html>
