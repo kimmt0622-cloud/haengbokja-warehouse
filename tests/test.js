@@ -1,30 +1,52 @@
+// 가짜 저장소로 화면 흐름을 시험한다: node tests/test.js
 const {chromium}=require('/opt/node-tools/node_modules/playwright');
+const path=require('path');const OUT=process.env.OUT||'/tmp/t';
 (async()=>{
  const b=await chromium.launch({executablePath:'/usr/bin/google-chrome'});
  const p=await b.newPage({viewport:{width:400,height:850}});
- const errs=[];p.on('pageerror',e=>{errs.push(e.message);console.log('PE',e.message)});p.on('console',m=>0);
- await p.addInitScript(()=>addEventListener('unhandledrejection',e=>console.log('UR '+e.reason+' '+(e.reason&&e.reason.stack||'').split('\n')[1])));p.on('console',m=>{if(m.text().startsWith('UR'))console.log(m.text())});await p.route('**/supabase.js',r=>r.fulfill({path:__dirname+'/fake.js',contentType:'text/javascript'}));
+ const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await p.addInitScript(()=>addEventListener('unhandledrejection',e=>console.log('UR '+e.reason)));
+ p.on('console',m=>{if(m.text().startsWith('UR'))errs.push(m.text())});
+ await p.route('**/supabase.js',r=>r.fulfill({path:path.join(__dirname,'fake.js'),contentType:'text/javascript'}));
  await p.route('**/fonts.googleapis.com/**',r=>r.abort());
- await p.goto('file://'+__dirname+'/../index.html');
- await p.fill('#lname','박도현 무대감독');await p.fill('#lpw','pw');await p.click('#login button');
- await p.waitForTimeout(300);
- console.log('M',(await p.textContent('main')).slice(0,150));await p.click('nav [data-v=items]');await p.click('[data-new=item]');
- await p.fill('#iname','LED 파 조명');await p.fill('#icat','조명');await p.fill('#itot','10');await p.click('#fit button:not([type=button])');await p.waitForTimeout(300);
- await p.click('nav [data-v=shows]');await p.click('[data-new=show]');await p.fill('#sname','봄날의 정원');await p.fill('#slead','이수진 팀장');await p.click('#fsh button:not([type=button])');await p.waitForTimeout(300);console.log('S',await p.evaluate(()=>[document.getElementById('dlg').open,document.getElementById('ferr')?.textContent,document.activeElement?.id]));
- await p.click('[data-new=show]');await p.fill('#sname','달빛 우체국');await p.click('#fsh button:not([type=button])');await p.waitForTimeout(300);console.log('S',await p.evaluate(()=>[document.getElementById('dlg').open,document.getElementById('ferr')?.textContent,document.activeElement?.id]));
- console.log('DB',await p.evaluate(()=>JSON.stringify(window.__db().shows).slice(0,300)));console.log('L',await p.textContent('#liveT'));console.log('AE',await p.evaluate(()=>document.activeElement.outerHTML.slice(0,120)));await p.click('nav [data-v=book]');console.log('B',(await p.textContent('main')).replace(/\s+/g,' ').slice(0,300));await p.fill('#fq','6');await p.click('#fsave');await p.waitForTimeout(300);
- await p.click('nav [data-v=book]');await p.selectOption('#fs',{label:'달빛 우체국'});await p.fill('#fq','6');
- console.log('check:',await p.textContent('#chk'));
- await p.click('#fsave');await p.waitForTimeout(300);
+ await p.goto('file://'+path.join(__dirname,'..','index.html'));
+ const w=()=>p.waitForTimeout(250), sub=sel=>p.click(sel+' button:not([type=button])');
+ await p.fill('#lname','박도현 무대감독');await p.fill('#lpw','pw');await sub('#login');await w();
+ // 장비 셋
+ await p.click('nav [data-v=items]');
+ for(const [nm,c,tot,parts] of [['LED 파 조명','조명','10','본체, 전원선, 클램프'],['무선 마이크','음향','6',''],['덧마루 1×2m','세트','20','']]){
+  await p.click('[data-new=item]');await p.fill('#iname',nm);await p.selectOption('#icat',c);await p.fill('#itot',tot);if(parts)await p.fill('#iparts',parts);await sub('#fit');await w();}
+ console.log('bldg B count:',await p.textContent('[data-bl=B동]'));
+ // 공연 둘
+ await p.click('nav [data-v=shows]');
+ for(const [nm,lead] of [['봄날의 정원','이수진'],['달빛 우체국','최민호']]){await p.click('nav [data-v=shows]');await p.click('[data-new=show]');await p.fill('#sname',nm);await p.fill('#slead',lead);await sub('#fsh');await w();}
+ // 지금 달빛 우체국 화면. 장비 담기
+ await p.click('[data-pick]');for(let i=0;i<6;i++)await p.click('[data-pm]:has-text("+") >> nth=0');
+ await p.click('[data-pcat=세트]');await p.fill('[data-pv]','12');await p.locator('[data-pv]').dispatchEvent('change');await w();
+ await p.screenshot({path:OUT+'/pick.png'});
+ await p.click('[data-pick-save]');await w();
+ // 봄날의 정원에도 LED 6
+ await p.click('[data-back]');await p.click('[data-open-show] >> text=봄날의 정원');await p.click('[data-pick]');
+ await p.fill('[data-pv] >> nth=0','6');await p.locator('[data-pv] >> nth=0').dispatchEvent('change');await w();
+ console.log('pick left:',(await p.textContent('.picklist li')).replace(/\s+/g,' '));
+ await p.click('[data-pick-save]');await w();
  console.log('alert:',await p.locator('.alert').first().textContent().catch(()=>'none'));
- await p.click('nav [data-v=shows]');await p.locator('[data-state]').first().click();await p.waitForTimeout(300);
- await p.click('nav [data-v=items]');console.log('items:',await p.textContent('.item'));
- await p.click('nav [data-v=board]');await p.waitForTimeout(200);await p.screenshot({path:'/tmp/t/cal.png'});await p.locator('[data-day]').nth(20).click();await p.waitForTimeout(200);await p.screenshot({path:'/tmp/t/day.png'});await p.click('[data-close]');
- await p.screenshot({path:'/tmp/t/board.png',fullPage:true});
- await p.click('nav [data-v=items]');await p.click('.item');await p.waitForTimeout(200);await p.screenshot({path:'/tmp/t/item.png'});await p.click('[data-close]');
- await p.click('nav [data-v=items]');await p.click('.item');await p.click('[data-edit-item]');await p.fill('#iparts','본체, 전원선, 클램프');await p.click('#fit button:not([type=button])');await p.waitForTimeout(300);
- await p.click('nav [data-v=fix]');await p.click('[data-new-iss]');await p.check('[name=xp][value=클램프]');await p.fill('#xq','3');await p.fill('#xn','전원 안 들어옴');await p.fill('#xd','2026-12-20');await p.click('#fis button:not([type=button])');await p.waitForTimeout(300);
- await p.screenshot({path:'/tmp/t/fix.png',fullPage:true});
- await p.click('nav [data-v=book]');await p.fill('#fq','1');console.log('check2:',await p.textContent('#chk'));
- console.log('errors:',errs);await b.close();
-})();
+ // 요청, 진행
+ await p.fill('#nreq','무빙 2대 더 필요');await sub('.noteform[data-kind=요청]');await w();
+ await p.fill('#nprog','셋업 끝');await sub('.noteform[data-kind=진행]');await w();
+ await p.check('[data-done]');await w();
+ // 전부 내보냄, 반납
+ await p.click('[data-allout]');await w();
+ console.log('stage:',await p.evaluate(()=>window.__db().shows.map(s=>s.stage).join(',')));
+ await p.screenshot({path:OUT+'/show.png',fullPage:true});
+ await p.click('[data-return]');await p.click('summary');await p.selectOption('[data-rk]','빠짐');await p.fill('[data-rn]','클램프 하나 없음');await sub('#fret');await w();
+ console.log('issues:',JSON.stringify(await p.evaluate(()=>window.__db().issues.map(x=>[x.kind,x.note]))));
+ console.log('stage after return:',await p.evaluate(()=>window.__db().shows.map(s=>s.stage).join(',')));
+ // 수리, 달력
+ await p.click('nav [data-v=fix]');await p.click('[data-new-iss]');await p.check('[name=xp] >> nth=0');await p.fill('#xd','2026-12-20');await p.fill('#xn','전원 안 들어옴');await sub('#fis');await w();
+ await p.screenshot({path:OUT+'/fix.png',fullPage:true});
+ await p.click('nav [data-v=cal]');await w();await p.screenshot({path:OUT+'/cal.png',fullPage:true});
+ await p.locator('[data-day]').nth(20).click();await w();await p.screenshot({path:OUT+'/day.png'});await p.click('[data-close]');
+ await p.click('nav [data-v=items]');await p.click('.item');await w();await p.screenshot({path:OUT+'/item.png'});await p.click('[data-close]');
+ console.log('errors:',errs);await b.close();if(errs.length)process.exit(1);
+})().catch(e=>{console.log('FAIL',e.message.split('\n')[0]);process.exit(1)});
