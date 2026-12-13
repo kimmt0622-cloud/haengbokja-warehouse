@@ -131,6 +131,10 @@ li.done .tick>span{text-decoration:line-through;color:var(--mute)}
 .sticky{position:sticky;bottom:-18px;background:var(--bg);padding:12px 0;margin-bottom:-6px;border-top:1px solid var(--line)}
 .pickc{padding:8px 12px;font-size:15px;color:var(--ink);display:inline-flex;gap:6px;align-items:center;cursor:pointer;margin:0}
 .nowrap{white-space:nowrap}
+.catbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:6px}
+.catbar button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;min-height:56px;font:inherit;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
+.catbar button span{font-size:13px;font-weight:400;color:var(--mute)}
+.catbar button.on{background:var(--red2);border-color:var(--red2);color:#fff}.catbar button.on span{color:#f3d6dd}
 .who2{display:block;font-size:14px;color:var(--mute)}.who2 b{color:var(--ink);font-weight:600}
 .cbtn{font-size:14px;color:var(--red2);margin-top:6px;min-height:32px}
 .cprev{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -163,7 +167,7 @@ dialog{max-height:90vh}.dlg{max-height:90vh;overflow:auto}
   <nav role="tablist" id="nav" hidden>
     <button role="tab" data-v="cal" aria-selected="true">달력</button>
     <button role="tab" data-v="shows" aria-selected="false">공연</button>
-    <button role="tab" data-v="items" aria-selected="false">창고</button>
+    <button role="tab" data-v="items" aria-selected="false">장비</button>
     <button role="tab" data-v="fix" aria-selected="false">수리<span class="badge" id="fixN"></span></button>
   </nav>
 </header>
@@ -175,8 +179,8 @@ dialog{max-height:90vh}.dlg{max-height:90vh;overflow:auto}
 {
 const URL_='https://xhmutxfufewbbknzzlyb.supabase.co', KEY='sb_publishable_lNOVOixjgBjB33BpwGUkiA_mnZjbmNN', TEAM='team@haengbokja.app';
 const COLORS=['#7a1530','#1d5c8c','#2f7a52','#9a5a12','#5b3a8c','#0e6f7a','#a0306a','#4d5a1c'];
-const CATS=['세트','조명','음향','영상','공구','소품','의상','전기','기타'];
-const BLDG={세트:'B동',소품:'B동'};
+const CATS=['무대','조명','음향','공구'];
+const BLDG={무대:'B동'};
 const STAGES=['준비 중','장비 나감','공연 중','반납 완료'];
 const DOW=['일','월','화','수','목','금','토'];
 const $=id=>document.getElementById(id);
@@ -377,7 +381,7 @@ function pickDlg(){
   <input id="pq" placeholder="장비 찾기" value="${esc(pick.q)}" style="margin:8px 0">
   <ul class="log picklist">${list.map(it=>{const v=pick.qty[it.id]||0,{peak}=peakUse(it.id,pick.from,pick.to,pick.show),left=usable(it)-peak;
     return `<li><span class="iname">${thumb(it.photos)}<span><b>${esc(it.name)}</b><br><span class="mute">${esc(it.bldg)} · 남는 수 <b style="color:${v>left?'var(--bad)':'inherit'}">${Math.max(left,0)}</b>/${it.total}</span></span></span>
-    <span class="stepper"><button type="button" data-pm="${it.id}" data-d="-1" aria-label="빼기">−</button><input inputmode="numeric" data-pv="${it.id}" value="${v}" aria-label="${esc(it.name)} 수량"><button type="button" data-pm="${it.id}" data-d="1" aria-label="더하기">+</button></span></li>`}).join('')||'<li class="mute">장비가 없어요. 창고 칸에서 먼저 넣어 주세요.</li>'}</ul>
+    <span class="stepper"><button type="button" data-pm="${it.id}" data-d="-1" aria-label="빼기">−</button><input inputmode="numeric" data-pv="${it.id}" value="${v}" aria-label="${esc(it.name)} 수량"><button type="button" data-pm="${it.id}" data-d="1" aria-label="더하기">+</button></span></li>`}).join('')||'<li class="mute">장비가 없어요. 장비 칸에서 먼저 넣어 주세요.</li>'}</ul>
   <p class="err" id="ferr"></p>
   <div class="row sticky"><button class="btn" data-pick-save>${n}종 담기</button><button type="button" class="btn ghost" data-close>취소</button></div>`;
 }
@@ -416,13 +420,14 @@ function returnDlg(showId){
 }
 /* 창고 */
 function itemsView(){
-  const cats=['전체',...new Set(items.map(i=>i.cat))];
+  const cats=['전체',...CATS,...[...new Set(items.map(i=>i.cat))].filter(c=>!CATS.includes(c))];
+  const cc=c=>c==='전체'?items.length:items.filter(i=>i.cat===c).length;
   const list=items.filter(i=>(cat==='전체'||i.cat===cat)&&(bl==='전체'||i.bldg===bl)&&(i.name+i.loc+i.cat).includes(q));
   const cnt=b=>items.filter(i=>i.bldg===b).length;
-  return `<div class="top"><h2>창고</h2><button class="btn" data-new="item">장비 넣기</button></div>
-  <div class="chips" style="margin-bottom:10px">${['전체','A동','B동'].map(b=>`<button data-bl="${b}" class="${bl===b?'on':''}">${b}${b!=='전체'?` <span class="mute">${cnt(b)}</span>`:''}</button>`).join('')}</div>
-  ${items.length?`<div class="row" style="margin-bottom:12px"><input id="q" placeholder="장비 이름이나 자리로 찾기" value="${esc(q)}" style="flex:1 1 200px">
-  <select id="cat" style="flex:0 1 130px" aria-label="분류">${cats.map(c=>`<option ${c===cat?'selected':''}>${esc(c)}</option>`).join('')}</select></div>`:''}
+  return `<div class="top"><h2>장비</h2><button class="btn" data-new="item">장비 넣기</button></div>
+  <div class="catbar" role="group" aria-label="분류">${cats.map(c=>`<button data-catb="${esc(c)}" class="${cat===c?'on':''}">${esc(c)}<span>${cc(c)}</span></button>`).join('')}</div>
+  ${items.length?`<div class="row" style="margin:10px 0 12px"><input id="q" placeholder="장비 이름이나 자리로 찾기" value="${esc(q)}" style="flex:1 1 200px">
+  <select id="blsel" style="flex:0 1 120px" aria-label="창고 동">${['전체','A동','B동'].map(b=>`<option value="${b}" ${bl===b?'selected':''}>${b==='전체'?'A·B동 전체':b+' '+cnt(b)}</option>`).join('')}</select></div>`:''}
   <div class="list">${list.map(it=>{
     const n=outNow(it.id),out=bookings.filter(b=>b.item_id===it.id&&b.state==='나감'),iss=openIss(it.id).length;
     const next=bookings.filter(b=>b.item_id===it.id&&b.state==='예약').sort((a,b)=>D(a.date_from)-D(b.date_from))[0];
@@ -556,7 +561,7 @@ document.addEventListener('click',async e=>{
   if(d.day)return openView(dayDlg(d.day));
   if(d.openShow)return go('shows',d.openShow);
   if(d.item)return openView(itemDlg(d.item));
-  if(d.bl){bl=d.bl;render();return}
+  if(d.catb){cat=d.catb;render();return}
   if(d.new==='item')return openForm(itemForm());
   if(d.new==='show')return openForm(showForm());
   if('newIss' in d)return openForm(issueForm(d.newIss));
@@ -591,7 +596,7 @@ document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.dataset.done){const {error}=await sb.from('notes').update({done:t.checked}).eq('id',t.dataset.done);if(!error){const n=notes.find(x=>x.id===t.dataset.done);n.done=t.checked;if(t.checked)logIt(`${showOf(n.show_id).name} 요청 처리: ${n.body}`);render()}}
   if(t.id==='phin'){for(const f of t.files)pend.add.push({file:f,url:URL.createObjectURL(f)});drawPh();return}
-  if(t.id==='cat'){cat=t.value;t.blur();render()}
+  if(t.id==='blsel'){bl=t.value;t.blur();render()}
   if(t.id==='xi'){dlgBody.innerHTML=issueForm(t.value)}
   if(t.id==='icat'){const b=$('ibl');if(b&&!$('fit').dataset.id)b.value=BLDG[t.value]||'A동'}
   if(t.id==='pf'||t.id==='pt'){pick[t.id==='pf'?'from':'to']=t.value;if(D(pick.to)>=D(pick.from))dlgBody.innerHTML=pickDlg()}

@@ -14,9 +14,9 @@ const path=require('path');const OUT=process.env.OUT||'/tmp/t';
  await p.fill('#lname','박도현 무대감독');await p.fill('#lpw','pw');await sub('#login');await w();
  // 장비 셋
  await p.click('nav [data-v=items]');
- for(const [nm,c,tot,parts] of [['LED 파 조명','조명','10','본체, 전원선, 클램프'],['무선 마이크','음향','6',''],['덧마루 1×2m','세트','20','']]){
+ for(const [nm,c,tot,parts] of [['LED 파 조명','조명','10','본체, 전원선, 클램프'],['무선 마이크','음향','6',''],['덧마루 1×2m','무대','20','']]){
   await p.click('[data-new=item]');await p.fill('#iname',nm);await p.selectOption('#icat',c);await p.fill('#itot',tot);if(parts)await p.fill('#iparts',parts);await sub('#fit');await w();}
- console.log('bldg B count:',await p.textContent('[data-bl=B동]'));
+ console.log('cats:',(await p.textContent('.catbar')).replace(/\s+/g,' '));await p.click('[data-catb=무대]');console.log('무대 list:',await p.locator('.item').count());await p.click('[data-catb=전체]');await p.screenshot({path:OUT+'/items.png'});
  // 사진
  await p.click('.item >> nth=0');await p.click('[data-edit-item]');await p.setInputFiles('#phin',[path.join(__dirname,'sample.png')]);await w();await sub('#fit');await p.waitForTimeout(800);
  console.log('photos:',JSON.stringify(await p.evaluate(()=>window.__db().items.map(i=>(i.photos||[]).length))));
@@ -26,7 +26,7 @@ const path=require('path');const OUT=process.env.OUT||'/tmp/t';
  for(const [nm,lead] of [['봄날의 정원','이수진'],['달빛 우체국','최민호']]){await p.click('nav [data-v=shows]');await p.click('[data-new=show]');await p.fill('#sname',nm);await p.fill('#slead',lead);await sub('#fsh');await w();}
  // 지금 달빛 우체국 화면. 장비 담기
  await p.click('[data-pick]');for(let i=0;i<6;i++)await p.click('[data-pm]:has-text("+") >> nth=0');
- await p.click('[data-pcat=세트]');await p.fill('[data-pv]','12');await p.locator('[data-pv]').dispatchEvent('change');await w();
+ await p.click('[data-pcat=무대]');await p.fill('[data-pv]','12');await p.locator('[data-pv]').dispatchEvent('change');await w();
  await p.screenshot({path:OUT+'/pick.png'});
  await p.click('[data-pick-save]');await w();
  // 봄날의 정원에도 LED 6
