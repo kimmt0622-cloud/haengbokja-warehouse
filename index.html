@@ -145,6 +145,7 @@ li.done .tick>span{text-decoration:line-through;color:var(--mute)}
 .catbar button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;min-height:56px;font:inherit;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
 .catbar button span{font-size:13px;font-weight:400;color:var(--mute)}
 .catbar button.on{background:var(--red2);border-color:var(--red2);color:#fff}.catbar button.on span{color:#f6e3d8}
+.handnote{display:block;white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:8px 10px;margin:4px 0;font-size:15px}
 .who2{display:block;font-size:14px;color:var(--mute)}.who2 b{color:var(--ink);font-weight:600}
 .cbtn{font-size:14px;color:var(--red2);margin-top:6px;min-height:32px}
 .cprev{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -488,35 +489,42 @@ function itemForm(it={}){
 }
 /* 수리 */
 function issueLi(x){
-  const it=itemOf(x.item_id),next=x.status==='접수'?'수리 시작':x.status==='수리 중'?'완료':null;
-  return `<li><span><b>${esc(it.name)}</b> <span class="chip ${x.status==='완료'?'':'bad'}">${x.kind} ${x.qty}개</span><br>
-    ${x.parts?`<span>${esc(x.parts)}</span><br>`:''}${x.note?`<span class="mute">${esc(x.note)}</span><br>`:''}${x.due&&x.status!=='완료'?`<span class="chip ${D(x.due)<=add(TODAY,3)?'out':''}">${D(x.due)<TODAY?'늦음 · ':''}${fmt(x.due)}까지 필요</span><br>`:''}${x.photos&&x.photos.length?`<span class="phs">${x.photos.map(p=>`<img class="thumb" src="${esc(photoUrl(p))}" alt="" data-zoom="${esc(p)}" style="cursor:zoom-in">`).join('')}</span>`:''}<span class="who2"><b>접수</b> ${esc(x.who||'모름')} · ${ago(x.created_at)}${x.handler&&x.status!=='접수'?` <br><b>${x.status==='완료'?'수리함':'수리 맡음'}</b> ${esc(x.handler)}${x.status==='완료'&&x.done_at?' · '+ago(x.done_at):''}`:''}</span>
+  const sup=x.kind==='소모품',next=x.status==='접수'?(sup?'준비 시작':'수리 시작'):x.status==='수리 중'?'완료':null,stx=sup&&x.status==='수리 중'?'준비 중':x.status;
+  return `<li><span><b>${esc(issName(x))}</b> <span class="chip ${x.status==='완료'?'':(sup?'out':'bad')}">${sup?'소모품':x.kind+' '+x.qty+'개'}</span><br>
+    ${x.parts?`<span>${esc(x.parts)}</span><br>`:''}${x.note?`<span class="${sup?'handnote':'mute'}">${esc(x.note)}</span>${sup?'':'<br>'}`:''}${x.due&&x.status!=='완료'?`<span class="chip ${D(x.due)<=add(TODAY,3)?'out':''}">${D(x.due)<TODAY?'늦음 · ':''}${fmt(x.due)}까지 필요</span><br>`:''}${x.photos&&x.photos.length?`<span class="phs">${x.photos.map(p=>`<img class="thumb" src="${esc(photoUrl(p))}" alt="" data-zoom="${esc(p)}" style="cursor:zoom-in">`).join('')}</span>`:''}<span class="who2"><b>접수</b> ${esc(x.who||'모름')} · ${ago(x.created_at)}${x.handler&&x.status!=='접수'?` <br><b>${x.status==='완료'?(sup?'준비함':'수리함'):(sup?'준비 맡음':'수리 맡음')}</b> ${esc(x.handler)}${x.status==='완료'&&x.done_at?' · '+ago(x.done_at):''}`:''}</span>
     ${(()=>{const cs=cmts.filter(c=>c.issue_id===x.id),op=openC.has(x.id);
       return `<button class="link cbtn" data-ctog="${x.id}">댓글 ${cs.length||''}${op?' 접기':''}</button>${op?`<span class="cmts">${cs.map(c=>`<span class="cmt"><span>${esc(c.body)}<br><span class="mute">${esc(c.who)} · ${ago(c.created_at)}</span></span><button class="x" data-del-c="${c.id}" aria-label="댓글 지우기">×</button></span>`).join('')}
       <form class="cform" data-issue="${x.id}"><input id="c-${x.id}" placeholder="예: 부품 주문함, 금요일 도착" maxlength="200"><button class="btn sm">달기</button></form></span>`:(cs.length?`<span class="mute cprev">${esc(cs[cs.length-1].who)}: ${esc(cs[cs.length-1].body)}</span>`:'')}`})()}</span>
-    <span class="row" style="gap:6px;justify-content:flex-end;align-items:flex-start"><span class="chip">${x.status}</span>${next?`<button class="btn ghost sm" data-iss-next="${x.id}">${next}</button>`:''}${x.status!=='접수'?`<button class="btn ghost sm" data-iss-prev="${x.id}">${x.status==='수리 중'?'취소':'되돌리기'}</button>`:''}</span></li>`;
+    <span class="row" style="gap:6px;justify-content:flex-end;align-items:flex-start"><span class="chip">${stx}</span>${next?`<button class="btn ghost sm" data-iss-next="${x.id}">${next}</button>`:''}${x.status!=='접수'?`<button class="btn ghost sm" data-iss-prev="${x.id}">${x.status==='수리 중'?'취소':'되돌리기'}</button>`:''}</span></li>`;
 }
 function fixView(){
   const open=issues.filter(x=>x.status!=='완료').sort((a,b)=>(a.due?D(a.due):9e15)-(b.due?D(b.due):9e15)),done=issues.filter(x=>x.status==='완료').slice(0,15);
-  return `<div class="top"><h2>수리</h2>${items.length?'<button class="btn" data-new-iss="">고장·빠진 품목 알리기</button>':''}</div>
+  return `<div class="top"><h2>수리·소모품</h2><button class="btn" data-new-iss="">요청 올리기</button></div>
   <p class="sample">고장으로 올린 수량은 고칠 때까지 예약할 수 있는 수량에서 빠져요. 급한 순서로 보여요.</p>
   ${open.length?`<ul class="log card">${open.map(issueLi).join('')}</ul>`:'<div class="empty">지금 고칠 것이 없어요.</div>'}
   ${done.length?`<h3 style="margin:20px 0 6px">끝난 수리</h3><ul class="log card" style="opacity:.75">${done.map(issueLi).join('')}</ul>`:''}`;
 }
-function issueForm(itemId){
+function issueForm(itemId,kind){
+  kind=kind||(items.length?'고장':'소모품');
+  const kinds=[['고장','고장·수리 필요'],['빠짐','품목이 빠짐'],['소모품','소모품 요청']].filter(k=>items.length||k[0]==='소모품');
+  const head=`<form id="fis" data-kind="${kind}"><h3>수리·소모품 요청</h3>
+  <label>무슨 요청인가요</label><div class="row">${kinds.map(([v,l])=>`<label class="chip pickc"><input type="radio" name="xk" value="${v}" ${v===kind?'checked':''}> ${l}</label>`).join('')}</div>`;
+  const tail=`<label>사진</label>${(pend={keep:[],add:[]},photoEdit())}
+  <p class="err" id="ferr"></p>
+  <div class="row"><button class="btn">올리기</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`;
+  if(kind==='소모품')return head+`
+  <label for="xn">무엇이 얼마나 필요한가요</label><textarea id="xn" rows="5" placeholder="직접 적어 주세요. 예:\n젤 필터 R02 10장\nAA 건전지 20개\n검정 테이프 3개"></textarea>
+  <label for="xd">언제까지 필요한가요</label><input id="xd" type="date" style="max-width:220px">`+tail;
   const it=items.find(i=>i.id===itemId)||items[0];
   const parts=(it.parts||'').split(/[,，]/).map(x=>x.trim()).filter(Boolean);
-  return `<form id="fis"><h3>고장·빠진 품목 알리기</h3>
+  return head+`
   <label for="xi">장비</label><select id="xi">${items.map(i=>`<option value="${i.id}" ${i.id===it.id?'selected':''}>${esc(i.name)}</option>`).join('')}</select>
-  <label>무슨 일인가요</label><div class="row"><label class="chip pickc"><input type="radio" name="xk" value="고장" checked> 고장·수리 필요</label><label class="chip pickc"><input type="radio" name="xk" value="빠짐"> 품목이 빠짐</label></div>
   ${parts.length?`<label>어떤 품목인가요</label><div class="row">${parts.map(x=>`<label class="chip pickc"><input type="checkbox" name="xp" value="${esc(x)}"> ${esc(x)}</label>`).join('')}</div>`:''}
   <div class="row"><div style="flex:0 1 110px"><label for="xq">몇 개</label><input id="xq" type="number" min="1" inputmode="numeric" value="1"></div>
   <div style="flex:1 1 180px"><label for="xd">언제까지 고쳐지면 좋을까요</label><input id="xd" type="date"></div></div>
-  <label for="xn">고장 내용</label><textarea id="xn" placeholder="예: 전원이 안 들어옴"></textarea>
-  <label>사진</label>${(pend={keep:[],add:[]},photoEdit())}
-  <p class="err" id="ferr"></p>
-  <div class="row"><button class="btn">올리기</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`;
+  <label for="xn">고장 내용</label><textarea id="xn" placeholder="예: 전원이 안 들어옴"></textarea>`+tail;
 }
+const issName=x=>x.kind==='소모품'?'소모품 요청':itemOf(x.item_id).name;
 /* 공연 넣기·고치기 */
 function showForm(s={}){
   const c=s.color||COLORS[shows.length%COLORS.length];
@@ -606,10 +614,10 @@ document.addEventListener('click',async e=>{
     if(!error){bs.forEach(b=>b.state='나감');if(STAGES.indexOf(s.stage)<1){await sb.from('shows').update({stage:'장비 나감'}).eq('id',s.id);s.stage='장비 나감'}logIt(`${s.name} 장비 ${bs.length}종 내보냄`);render()}else t.disabled=false;return}
   if(d.issPrev){const x=issues.find(i=>i.id===d.issPrev),ns=x.status==='완료'?'수리 중':'접수';t.disabled=true;
     const {error}=await sb.from('issues').update({status:ns,done_at:null}).eq('id',x.id);
-    if(!error){x.status=ns;x.done_at=null;logIt(`${itemOf(x.item_id).name} 수리 ${ns}으로 되돌림`);render()}else t.disabled=false;return}
+    if(!error){x.status=ns;x.done_at=null;logIt(`${issName(x)} ${ns}(으)로 되돌림`);render()}else t.disabled=false;return}
   if(d.issNext){const x=issues.find(i=>i.id===d.issNext),ns=x.status==='접수'?'수리 중':'완료';t.disabled=true;
     const {error}=await sb.from('issues').update({status:ns,done_at:ns==='완료'?nowISO():null,handler:me}).eq('id',x.id);
-    if(!error){x.status=ns;x.handler=me;if(ns==='완료')x.done_at=nowISO();logIt(`${itemOf(x.item_id).name} ${ns==='완료'?'수리 완료':'수리 시작'}`);render()}else t.disabled=false;return}
+    if(!error){x.status=ns;x.handler=me;if(ns==='완료')x.done_at=nowISO();logIt(`${issName(x)} ${ns==='완료'?'수리 완료':'수리 시작'}`);render()}else t.disabled=false;return}
   if(d.ctog){openC.has(d.ctog)?openC.delete(d.ctog):openC.add(d.ctog);render();if(openC.has(d.ctog))$('c-'+d.ctog)?.focus();return}
   if(d.delC){await sb.from('issue_comments').delete().eq('id',d.delC);load();return}
   if(d.delNote){await sb.from('notes').delete().eq('id',d.delNote);load();return}
@@ -623,7 +631,8 @@ document.addEventListener('change',async e=>{
   if(t.dataset.done){const {error}=await sb.from('notes').update({done:t.checked}).eq('id',t.dataset.done);if(!error){const n=notes.find(x=>x.id===t.dataset.done);n.done=t.checked;if(t.checked)logIt(`${showOf(n.show_id).name} 요청 처리: ${n.body}`);render()}}
   if(t.id==='phin'){for(const f of t.files)pend.add.push({file:f,url:URL.createObjectURL(f)});drawPh();return}
   if(t.id==='blsel'){bl=t.value;t.blur();render()}
-  if(t.id==='xi'){dlgBody.innerHTML=issueForm(t.value)}
+  if(t.id==='xi'){dlgBody.innerHTML=issueForm(t.value,$('fis').dataset.kind)}
+  if(t.name==='xk'){const keep=$('xi')?.value;dlgBody.innerHTML=issueForm(keep,t.value)}
   if(t.id==='icat'){const b=$('ibl');if(b&&!$('fit').dataset.id)b.value=BLDG[t.value]||'A동'}
   if(t.id==='pf'||t.id==='pt'){pick[t.id==='pf'?'from':'to']=t.value;if(D(pick.to)>=D(pick.from))dlgBody.innerHTML=pickDlg()}
   if(t.dataset.pv){pick.qty[t.dataset.pv]=Math.max(0,parseInt(t.value)||0);dlgBody.innerHTML=pickDlg()}
@@ -653,7 +662,7 @@ document.addEventListener('submit',async e=>{
     const inp=f.querySelector('input'),body=inp.value.trim();if(!body)return;btn.disabled=true;
     const x=issues.find(i=>i.id===f.dataset.issue);
     const {error}=await sb.from('issue_comments').insert({issue_id:x.id,body,who:me});btn.disabled=false;
-    if(!error){inp.value='';inp.blur();logIt(`${itemOf(x.item_id).name} 수리 댓글: ${body}`);load()}return;
+    if(!error){inp.value='';inp.blur();logIt(`${issName(x)} 댓글: ${body}`);load()}return;
   }
   if(f.classList.contains('noteform')){
     const inp=f.querySelector('input'),body=inp.value.trim();if(!body)return;btn.disabled=true;
@@ -690,9 +699,11 @@ document.addEventListener('submit',async e=>{
     const parts=[...f.querySelectorAll('[name=xp]:checked')].map(x=>x.value).join(', ');
     if(pend.add.length)btn.textContent='사진 올리는 중…';
     const up=await uploadAll(pend.add.map(x=>x.file),'issues');
-    const row={item_id:v('xi'),kind:f.querySelector('[name=xk]:checked').value,parts,qty:Math.max(1,+v('xq')||1),note:v('xn'),who:me,due:v('xd')||null,photos:up};
+    const kind=f.querySelector('[name=xk]:checked').value;
+    if(kind==='소모품'&&!v('xn')){btn.disabled=false;btn.textContent='올리기';$('ferr').textContent='필요한 것을 적어 주세요.';return}
+    const row={item_id:kind==='소모품'?null:v('xi'),kind,parts,qty:kind==='소모품'?1:Math.max(1,+v('xq')||1),note:v('xn'),who:me,due:v('xd')||null,photos:up};
     r=await sb.from('issues').insert(row);
-    what=`${itemOf(row.item_id).name} ${row.kind} ${row.qty}개${parts?' ('+parts+')':''}${row.due?' · '+fmt(row.due)+'까지 수리 요청':''}`;
+    what=row.kind==='소모품'?`소모품 요청: ${row.note.split('\n')[0]}${row.due?' · '+fmt(row.due)+'까지':''}`:`${itemOf(row.item_id).name} ${row.kind} ${row.qty}개${parts?' ('+parts+')':''}${row.due?' · '+fmt(row.due)+'까지 수리 요청':''}`;
   }
   if(f.id==='fsh'){
     if(!f.dataset.id&&!works.some(w=>w.name===v('sname')))sb.from('works').insert({name:v('sname'),sort:works.length+1});

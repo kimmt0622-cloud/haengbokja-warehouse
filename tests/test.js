@@ -54,6 +54,8 @@ const path=require('path');const OUT=process.env.OUT||'/tmp/t';
  await p.click('[data-iss-next] >> nth=0');await w();
  await p.click('[data-ctog] >> nth=0');await p.fill('.cform input','부품 주문함, 금요일 도착');await sub('.cform');await w();
  console.log('comments:',await p.evaluate(()=>window.__db().issue_comments.length));
+ await p.click('[data-new-iss]');await p.check('[name=xk][value=소모품]');await w();await p.fill('#xn','젤 필터 R02 10장\nAA 건전지 20개');await sub('#fis');await w();
+ console.log('supply:',await p.evaluate(()=>JSON.stringify(window.__db().issues.filter(x=>x.kind==='소모품').map(x=>[x.item_id,x.note]))));
  await p.screenshot({path:OUT+'/fix.png',fullPage:true});
  await p.click('nav [data-v=cal]');await w();await p.screenshot({path:OUT+'/cal.png',fullPage:true});
  await p.locator('[data-day]').nth(20).click();await w();await p.screenshot({path:OUT+'/day.png'});await p.click('[data-close]');
