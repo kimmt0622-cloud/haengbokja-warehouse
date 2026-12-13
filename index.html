@@ -295,19 +295,30 @@ function subscribe(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!nav.hidden)load()});
 
 /* 들어가기 */
+const ROLES=['팀장','무대감독','조명','음향','무대','기타'];
+let teamKey='';try{teamKey=localStorage.getItem('hbj-k')||''}catch(e){}
+{const m=location.hash.match(/k=([\w-]+)/);if(m){teamKey=m[1];try{localStorage.setItem('hbj-k',teamKey)}catch(e){};history.replaceState(null,'',location.pathname+location.search)}}
 function loginView(){
   nav.hidden=true;meBtn.hidden=true;live.classList.remove('on');liveT.textContent='들어오기 전';
+  const [n0,r0]=(()=>{const p=me.split(' ');const r=p.length>1?p.pop():'';return [p.join(' '),r]})();
   main.innerHTML=`<form class="card login" id="login">
-    <h2>들어가기</h2>
-    <label for="lname">이름과 맡은 일</label><input id="lname" autocomplete="name" placeholder="예: 박도현 무대감독" value="${esc(me)}">
-    <label for="lpw">팀 비밀번호</label><input id="lpw" type="password" autocomplete="current-password">
+    <h2>처음 한 번만 적어 주세요</h2>
+    <label for="lname">이름</label><input id="lname" autocomplete="name" placeholder="예: 박도현" value="${esc(n0)}">
+    <label>직책</label><div class="chips" id="lrole">${ROLES.map(r=>`<button type="button" data-role="${r}" class="${r===r0?'on':''}">${r}</button>`).join('')}</div>
+    <input type="hidden" id="lr" value="${esc(r0)}">
+    ${teamKey?'':`<details style="margin-top:12px"><summary class="mute">팀 링크 없이 열었나요</summary><p class="mute" style="margin:6px 0">팀에서 받은 링크로 열면 이 칸은 필요 없어요. 링크 끝의 열쇠 글자를 받았다면 넣어 주세요.</p><input id="lkey" autocomplete="off"></details>`}
     <p class="err" id="lerr"></p>
-    <button class="btn" style="width:100%">들어가기</button>
-    <p class="mute" style="margin:12px 0 0">한 번 들어오면 이 휴대폰에서는 계속 열려 있어요. 이름은 누가 무엇을 바꿨는지 기록에 남아요.</p>
+    <button class="btn" style="width:100%;margin-top:8px">시작하기</button>
+    <p class="mute" style="margin:12px 0 0">이 휴대폰에서는 다음부터 바로 열려요. 이름과 직책은 누가 무엇을 바꿨는지 기록에 남아요.</p>
   </form>`;
 }
 function enter(){nav.hidden=false;meBtn.hidden=false;meBtn.textContent=me;subscribe();load()}
-async function start(){const {data}=await sb.auth.getSession();if(data.session&&me)enter();else loginView()}
+async function start(){
+  const {data}=await sb.auth.getSession();
+  if(data.session&&me)return enter();
+  if(teamKey&&me){const {error}=await sb.auth.signInWithPassword({email:TEAM,password:teamKey});if(!error)return enter()}
+  loginView();
+}
 
 /* 달력 */
 function calView(){
@@ -532,7 +543,7 @@ function bookingForm(b){
   <div class="row" style="margin-top:12px"><button class="btn">저장</button><button type="button" class="btn ghost" data-close>취소</button><button type="button" class="btn danger" data-del-b="${b.id}">빼기</button></div></form>`;
 }
 function meForm(){
-  return `<form id="fme"><h3>내 정보</h3><label for="mname">이름과 맡은 일</label><input id="mname" value="${esc(me)}">
+  return `<form id="fme"><h3>내 정보</h3><label for="mname">이름과 직책</label><input id="mname" value="${esc(me)}">
   <div class="row" style="margin-top:12px"><button class="btn">저장</button><button type="button" class="btn ghost" id="mout">나가기</button><button type="button" class="btn ghost" data-close>닫기</button></div></form>`;
 }
 
@@ -574,6 +585,7 @@ document.addEventListener('click',async e=>{
   if(d.day)return openView(dayDlg(d.day));
   if(d.openShow)return go('shows',d.openShow);
   if(d.item)return openView(itemDlg(d.item));
+  if(d.role){$('lr').value=d.role;document.querySelectorAll('#lrole button').forEach(b=>b.classList.toggle('on',b===t));return}
   if(d.catb){cat=d.catb;render();return}
   if(d.new==='item')return openForm(itemForm());
   if(d.new==='show')return openForm(showForm());
@@ -624,13 +636,16 @@ document.addEventListener('input',e=>{
 document.addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target,v=id=>(f.querySelector('#'+id)?.value||'').trim(),btn=f.querySelector('button:not([type=button])');
   if(f.id==='login'){
-    const name=v('lname'),pw=$('lpw').value,err=$('lerr');
-    if(!name){err.textContent='이름을 넣어 주세요.';return}
+    const nm=v('lname'),role=v('lr'),err=$('lerr'),pw=teamKey||v('lkey');
+    if(!nm){err.textContent='이름을 넣어 주세요.';return}
+    if(!role){err.textContent='직책을 골라 주세요.';return}
+    if(!pw){err.textContent='팀에서 받은 링크로 다시 열어 주세요.';return}
+    const name=nm+' '+role;
     btn.disabled=true;err.textContent='';
     const {error}=await sb.auth.signInWithPassword({email:TEAM,password:pw});
     btn.disabled=false;
-    if(error){err.textContent='비밀번호가 맞지 않거나 연결이 안 됐어요.';return}
-    me=name;try{localStorage.setItem('hbj-me',name)}catch(x){}
+    if(error){err.textContent=teamKey?'연결이 안 됐어요. 팀에서 받은 최신 링크로 다시 열어 주세요.':'열쇠 글자가 맞지 않아요.';return}
+    teamKey=pw;me=name;try{localStorage.setItem('hbj-me',name);localStorage.setItem('hbj-k',pw)}catch(x){}
     view='cal';enter();return;
   }
   if(f.id==='fme'){const n=v('mname');if(n){me=n;meBtn.textContent=n;try{localStorage.setItem('hbj-me',n)}catch(x){}}dlg.close();return}
