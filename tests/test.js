@@ -9,9 +9,11 @@ const path=require('path');const OUT=process.env.OUT||'/tmp/t';
  p.on('console',m=>{if(m.text().startsWith('UR'))errs.push(m.text())});
  await p.route('**/supabase.js',r=>r.fulfill({path:path.join(__dirname,'fake.js'),contentType:'text/javascript'}));
  await p.route('**/fonts.googleapis.com/**',r=>r.abort());
- await p.goto('file://'+path.join(__dirname,'..','index.html')+'#k=pw');
+ await p.goto('file://'+path.join(__dirname,'..','index.html')+'#k=adm');
  const w=()=>p.waitForTimeout(250), sub=sel=>p.click(sel+' button:not([type=button])');
- console.log('hash after:',await p.evaluate(()=>location.hash));await p.fill('#lname','박도현');await sub('#login');console.log('need role:',await p.textContent('#lerr'));await p.click('[data-role=무대감독]');await sub('#login');await w();console.log('me:',await p.textContent('#meBtn'));await p.reload();await w();console.log('after reload:',await p.textContent('#meBtn'),await p.isVisible('#nav'));
+ console.log('hash after:',await p.evaluate(()=>location.hash));await p.fill('#lname','박도현');await sub('#login');console.log('need role:',await p.textContent('#lerr'));await p.click('[data-role=무대감독]');await sub('#login');await w();console.log('me:',await p.textContent('#meBtn'));
+ // 관리자: 사람 관리
+ await p.click('#meBtn');await p.click('[data-admin]');await w();console.log('admin:',(await p.textContent('#dlgBody')).replace(/\s+/g,' ').slice(0,120));await p.click('[data-new-inv]');await p.click('[data-new-inv]');await w();console.log('inv:',await p.evaluate(()=>window.__S.invite));await p.click('[data-close]');
  // 장비 셋
  await p.click('nav [data-v=items]');
  for(const [nm,c,tot,parts] of [['LED 파 조명','조명','10','본체, 전원선, 클램프'],['무선 마이크','음향','6',''],['덧마루 1×2m','무대','20','']]){
@@ -60,5 +62,5 @@ const path=require('path');const OUT=process.env.OUT||'/tmp/t';
  await p.click('nav [data-v=cal]');await w();await p.screenshot({path:OUT+'/cal.png',fullPage:true});
  await p.locator('[data-day]').nth(20).click();await w();await p.screenshot({path:OUT+'/day.png'});await p.click('[data-close]');
  await p.click('nav [data-v=items]');await p.click('.item');await w();await p.screenshot({path:OUT+'/item.png'});await p.click('[data-close]');
- console.log('errors:',errs);await b.close();if(errs.length)process.exit(1);
+  console.log('errors:',errs);await b.close();if(errs.length)process.exit(1);
 })().catch(e=>{console.log('FAIL',e.message.split('\n')[0]);process.exit(1)});

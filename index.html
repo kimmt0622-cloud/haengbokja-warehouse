@@ -20,6 +20,7 @@
 --red:#93472b;--red2:light-dark(#93472b,#e0956f);--leaf:#3a8a1e;--tape:#f4c430;--bad:light-dark(#c0261d,#ff7b6e);--ok:light-dark(#1f7a4d,#5fd39a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
 header{background:var(--red);color:#fff;padding:18px max(16px,4vw) 0}
@@ -281,8 +282,10 @@ async function load(){
     sb.from('notes').select('*').order('created_at',{ascending:false}),
     sb.from('issue_comments').select('*').order('created_at'),
     sb.from('works').select('*').order('sort')]);
-  if(r.some(x=>x.error)){liveT.textContent='불러오기 실패';live.classList.remove('on');return}
+  if(r.some(x=>x.error)){liveT.textContent='다시 연결 중';live.classList.remove('on');if(!load.retry){load.retry=1;if(await rejoin()){load.retry=0;return load()}}return}
+  load.retry=0;
   [items,shows,bookings,logs,issues,notes,cmts,works]=r.map(x=>x.data);
+  if(isAdmin){const m=await sb.from('members').select('*').order('created_at');if(!m.error)members=m.data}
   render();
 }
 let timer;const reload=()=>{clearTimeout(timer);timer=setTimeout(load,150)};
@@ -290,14 +293,17 @@ let chan;
 function subscribe(){
   if(chan)sb.removeChannel(chan);
   chan=sb.channel('all');
-  for(const t of ['items','shows','bookings','logs','issues','notes','issue_comments','works'])chan.on('postgres_changes',{event:'*',schema:'public',table:t},reload);
+  for(const t of ['items','shows','bookings','logs','issues','notes','issue_comments','works','members'])chan.on('postgres_changes',{event:'*',schema:'public',table:t},reload);
   chan.subscribe(s=>{const on=s==='SUBSCRIBED';live.classList.toggle('on',on);liveT.textContent=on?'실시간':'다시 연결 중'});
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!nav.hidden)load()});
 
 /* 들어가기 */
 const ROLES=['팀장','무대감독','조명','음향','무대','기타'];
-let teamKey='';try{teamKey=localStorage.getItem('hbj-k')||''}catch(e){}
+let teamKey='',dev='',isAdmin=false,members=[];
+try{teamKey=localStorage.getItem('hbj-k')||'';dev=localStorage.getItem('hbj-dev')||'';isAdmin=localStorage.getItem('hbj-admin')==='1'}catch(e){}
+if(!dev){const a=new Uint8Array(24);crypto.getRandomValues(a);dev=[...a].map(x=>x.toString(16).padStart(2,'0')).join('');try{localStorage.setItem('hbj-dev',dev)}catch(e){}}
+const setAdmin=v=>{isAdmin=!!v;try{localStorage.setItem('hbj-admin',v?'1':'0')}catch(e){}};
 {const m=location.hash.match(/k=([\w-]+)/);if(m){teamKey=m[1];try{localStorage.setItem('hbj-k',teamKey)}catch(e){};history.replaceState(null,'',location.pathname+location.search)}}
 function loginView(){
   nav.hidden=true;meBtn.hidden=true;live.classList.remove('on');liveT.textContent='들어오기 전';
@@ -313,13 +319,30 @@ function loginView(){
     <p class="mute" style="margin:12px 0 0">이 휴대폰에서는 다음부터 바로 열려요. 이름과 직책은 누가 무엇을 바꿨는지 기록에 남아요.</p>
   </form>`;
 }
-function enter(){nav.hidden=false;meBtn.hidden=false;meBtn.textContent=me;subscribe();load()}
+function enter(){nav.hidden=false;meBtn.hidden=false;meBtn.textContent=me+(isAdmin?' · 관리':'');subscribe();load()}
+function blockedView(){nav.hidden=true;meBtn.hidden=true;live.classList.remove('on');liveT.textContent='';
+  main.innerHTML='<div class="card login"><h2>들어올 수 없어요</h2><p>관리자가 이 휴대폰의 접속을 막았어요. 필요하면 관리자에게 말해 주세요.</p></div>'}
+let rejoining=false;
+async function rejoin(){
+  if(rejoining)return false;rejoining=true;
+  try{
+    const {data,error}=await sb.rpc('rejoin',{device:dev});
+    if(error||!data)return false;
+    if(!data.ok){if(data.why==='blocked'){await sb.auth.signOut();blockedView()}return false}
+    setAdmin(data.admin);
+    const r=await sb.auth.signInWithPassword({email:TEAM,password:data.pw});
+    return !r.error;
+  }finally{rejoining=false}
+}
 async function start(){
   const {data}=await sb.auth.getSession();
-  if(data.session&&me)return enter();
-  if(teamKey&&me){const {error}=await sb.auth.signInWithPassword({email:TEAM,password:teamKey});if(!error)return enter()}
+  if(data.session&&me){enter();rejoin().then(ok=>{if(ok)meBtn.textContent=me+(isAdmin?' · 관리':'')});return}
+  if(me&&await rejoin())return enter();
+  if(main.querySelector('.card h2')?.textContent==='들어올 수 없어요')return;
   loginView();
 }
+sb.auth.onAuthStateChange(async ev=>{if(ev==='SIGNED_OUT'&&!nav.hidden&&!loggingOut){if(await rejoin())load();else if(!main.textContent.includes('들어올 수 없어요'))loginView()}});
+let loggingOut=false;
 
 /* 달력 */
 function calView(){
@@ -552,8 +575,24 @@ function bookingForm(b){
 }
 function meForm(){
   return `<form id="fme"><h3>내 정보</h3><label for="mname">이름과 직책</label><input id="mname" value="${esc(me)}">
-  <div class="row" style="margin-top:12px"><button class="btn">저장</button><button type="button" class="btn ghost" id="mout">나가기</button><button type="button" class="btn ghost" data-close>닫기</button></div></form>`;
+  <div class="row" style="margin-top:12px"><button class="btn">저장</button>${isAdmin?'<button type="button" class="btn ghost" data-admin>사람 관리</button>':''}<button type="button" class="btn ghost" data-close>닫기</button></div></form>`;
 }
+let invite='';
+const inviteUrl=c=>location.origin+location.pathname+'#k='+c;
+const adminDlg=()=>{
+  const act=members.filter(m=>!m.blocked),blk=members.filter(m=>m.blocked);
+  const row=m=>`<li><span><b>${esc(m.name)}</b> <span class="chip">${esc(m.role)}</span>${m.admin?' <span class="chip out">관리자</span>':''}<br><span class="mute">처음 ${fmt(S(new Date(m.created_at)))} · 마지막 ${ago(m.last_seen)}</span></span>
+    ${m.admin?'':`<button class="btn ${m.blocked?'ghost':'danger'} sm" data-block="${m.id}" data-on="${m.blocked?0:1}">${m.blocked?'되돌리기':'내보내기'}</button>`}</li>`;
+  return `<h3>사람 관리</h3>
+  <p class="mute" style="margin:0 0 8px">들어온 사람 ${act.length}명. 내보내면 그 사람 폰은 늦어도 한 시간 안에 막혀요.</p>
+  <ul class="log">${act.map(row).join('')||'<li class="mute">아직 없음</li>'}</ul>
+  ${blk.length?`<h3 style="margin:16px 0 4px">내보낸 사람</h3><ul class="log">${blk.map(row).join('')}</ul>`:''}
+  <h3 style="margin:18px 0 4px">초대 링크</h3>
+  <p class="mute" style="margin:0 0 6px">이 링크를 받은 사람만 처음 들어올 수 있어요. 새 링크로 바꾸면 예전 링크로는 새로 못 들어와요. 이미 들어온 사람은 그대로 써요.</p>
+  ${invite?`<p class="handnote" style="word-break:break-all">${esc(inviteUrl(invite))}</p>`:'<p class="mute">불러오는 중…</p>'}
+  <div class="row"><button class="btn" data-copy-inv>링크 복사</button><button class="btn ghost" data-new-inv>새 링크로 바꾸기</button></div>
+  <p class="mute" id="invmsg"></p>`};
+async function openAdmin(){openView(adminDlg);const {data}=await sb.rpc('get_invite',{device:dev});if(data&&data.ok){invite=data.code;if(dlg.open&&lastDlg===adminDlg)dlgBody.innerHTML=adminDlg()+closeRow}}
 
 /* 그리기 */
 function render(){
@@ -594,6 +633,12 @@ document.addEventListener('click',async e=>{
   if(d.openShow)return go('shows',d.openShow);
   if(d.item)return openView(itemDlg(d.item));
   if(d.role){$('lr').value=d.role;document.querySelectorAll('#lrole button').forEach(b=>b.classList.toggle('on',b===t));return}
+  if('admin' in d){const m=await sb.from('members').select('*').order('created_at');if(!m.error)members=m.data;return openAdmin()}
+  if(d.block){t.disabled=true;const {data}=await sb.rpc('set_blocked',{device:dev,member:d.block,on_off:d.on==='1'});
+    const m=members.find(x=>x.id===d.block);if(data&&data.ok){logIt(`${m.name} ${d.on==='1'?'내보냄':'되돌림'}`);if(d.on==='1')await rejoin();const r=await sb.from('members').select('*').order('created_at');if(!r.error)members=r.data;dlgBody.innerHTML=adminDlg()+closeRow}else t.disabled=false;return}
+  if('copyInv' in d){try{await navigator.clipboard.writeText(inviteUrl(invite));$('invmsg').textContent='복사했어요. 카톡에 붙여 넣으면 돼요.'}catch(x){$('invmsg').textContent='복사가 안 돼요. 위 링크를 길게 눌러 복사해 주세요.'}return}
+  if('newInv' in d){if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='한 번 더 누르면 바뀌어요';return}
+    t.disabled=true;const {data}=await sb.rpc('new_invite',{device:dev});if(data&&data.ok){invite=data.code;logIt('초대 링크 바꿈');dlgBody.innerHTML=adminDlg()+closeRow;$('invmsg').textContent='새 링크로 바뀌었어요.'}else t.disabled=false;return}
   if(d.catb){cat=d.catb;render();return}
   if(d.new==='item')return openForm(itemForm());
   if(d.new==='show')return openForm(showForm());
@@ -624,7 +669,6 @@ document.addEventListener('click',async e=>{
   if(d.delB){const b=bookings.find(x=>x.id===d.delB);return confirmBox(`${esc(showOf(b.show_id).name)}에서 ${esc(itemOf(b.item_id).name)} ${b.qty}개를 빼요.`,async()=>{await sb.from('bookings').delete().eq('id',b.id);logIt(`${showOf(b.show_id).name} · ${itemOf(b.item_id).name} 뺌`)})}
   if(d.delItem){const it=itemOf(d.delItem);return confirmBox(`${esc(it.name)}와 이 장비의 예약·수리 기록이 모두 지워져요.`,async()=>{await sb.from('items').delete().eq('id',it.id);logIt(`장비 지움: ${it.name}`)})}
   if(d.delShow){const s=showOf(d.delShow);return confirmBox(`${esc(s.name)}와 이 공연의 장비 예약, 메모, 요청이 모두 지워져요.`,async()=>{await sb.from('shows').delete().eq('id',s.id);logIt(`공연 지움: ${s.name}`);showId=null})}
-  if(t.id==='mout'){await sb.auth.signOut();if(chan)sb.removeChannel(chan);dlg.close();loginView();return}
 });
 document.addEventListener('change',async e=>{
   const t=e.target;
@@ -645,16 +689,18 @@ document.addEventListener('input',e=>{
 document.addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target,v=id=>(f.querySelector('#'+id)?.value||'').trim(),btn=f.querySelector('button:not([type=button])');
   if(f.id==='login'){
-    const nm=v('lname'),role=v('lr'),err=$('lerr'),pw=teamKey||v('lkey');
+    const nm=v('lname'),role=v('lr'),err=$('lerr'),code=teamKey||v('lkey');
     if(!nm){err.textContent='이름을 넣어 주세요.';return}
     if(!role){err.textContent='직책을 골라 주세요.';return}
-    if(!pw){err.textContent='팀에서 받은 링크로 다시 열어 주세요.';return}
+    if(!code){err.textContent='팀에서 받은 초대 링크로 다시 열어 주세요.';return}
     const name=nm+' '+role;
     btn.disabled=true;err.textContent='';
-    const {error}=await sb.auth.signInWithPassword({email:TEAM,password:pw});
-    btn.disabled=false;
-    if(error){err.textContent=teamKey?'연결이 안 됐어요. 팀에서 받은 최신 링크로 다시 열어 주세요.':'열쇠 글자가 맞지 않아요.';return}
-    teamKey=pw;me=name;try{localStorage.setItem('hbj-me',name);localStorage.setItem('hbj-k',pw)}catch(x){}
+    const {data,error}=await sb.rpc('join_team',{code,device:dev,p_name:nm,p_role:role});
+    if(error||!data){btn.disabled=false;err.textContent='연결이 안 됐어요. 잠시 뒤 다시 눌러 주세요.';return}
+    if(!data.ok){btn.disabled=false;err.textContent=data.why==='blocked'?'관리자가 이 휴대폰의 접속을 막았어요.':'초대 링크가 바뀌었어요. 관리자에게 새 링크를 받아 주세요.';try{localStorage.removeItem('hbj-k')}catch(x){};teamKey='';return}
+    const r2=await sb.auth.signInWithPassword({email:TEAM,password:data.pw});btn.disabled=false;
+    if(r2.error){err.textContent='연결이 안 됐어요. 잠시 뒤 다시 눌러 주세요.';return}
+    setAdmin(data.admin);me=name;teamKey='';try{localStorage.setItem('hbj-me',name);localStorage.removeItem('hbj-k')}catch(x){}
     view='cal';enter();return;
   }
   if(f.id==='fme'){const n=v('mname');if(n){me=n;meBtn.textContent=n;try{localStorage.setItem('hbj-me',n)}catch(x){}}dlg.close();return}
