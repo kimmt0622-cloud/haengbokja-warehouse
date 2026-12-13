@@ -24,6 +24,7 @@ const path=require('path');const OUT=process.env.OUT||'/tmp/t';
  // 공연 둘
  await p.click('nav [data-v=shows]');
  for(const [nm,lead] of [['봄날의 정원','이수진'],['달빛 우체국','최민호']]){await p.click('nav [data-v=shows]');await p.click('[data-new=show]');await p.fill('#sname',nm);await p.fill('#slead',lead);await sub('#fsh');await w();}
+ await p.click('nav [data-v=shows]');await p.click('[data-work=오즈]');console.log('work prefill:',await p.inputValue('#sname'));await sub('#fsh');await w();await p.click('[data-back]');await p.screenshot({path:OUT+'/shows.png',fullPage:true});await p.click('[data-open-show] >> text=달빛 우체국');
  // 지금 달빛 우체국 화면. 장비 담기
  await p.click('[data-pick]');for(let i=0;i<6;i++)await p.click('[data-pm]:has-text("+") >> nth=0');
  await p.click('[data-pcat=무대]');await p.fill('[data-pv]','12');await p.locator('[data-pv]').dispatchEvent('change');await w();

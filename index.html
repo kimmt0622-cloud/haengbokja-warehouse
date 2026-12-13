@@ -136,6 +136,9 @@ li.done .tick>span{text-decoration:line-through;color:var(--mute)}
 .sticky{position:sticky;bottom:-18px;background:var(--bg);padding:12px 0;margin-bottom:-6px;border-top:1px solid var(--line)}
 .pickc{padding:8px 12px;font-size:15px;color:var(--ink);display:inline-flex;gap:6px;align-items:center;cursor:pointer;margin:0}
 .nowrap{white-space:nowrap}
+.works{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:8px}
+.works button{border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:12px;padding:10px 12px;text-align:left;font:inherit;cursor:pointer;min-height:64px;display:flex;flex-direction:column;justify-content:center}
+.works button span{font-size:13px;color:var(--mute)}
 .catbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:6px}
 .catbar button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;min-height:56px;font:inherit;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
 .catbar button span{font-size:13px;font-weight:400;color:var(--mute)}
@@ -204,7 +207,7 @@ let me='';try{me=localStorage.getItem('hbj-me')||''}catch(e){}
 if(!window.supabase){main.innerHTML='<div class="empty">인터넷 연결을 확인하고 다시 열어 주세요.</div>'}
 else{
 const sb=window.supabase.createClient(URL_,KEY,{auth:{persistSession:true,autoRefreshToken:true}});
-let items=[],shows=[],bookings=[],logs=[],issues=[],notes=[],cmts=[];const openC=new Set();
+let items=[],shows=[],bookings=[],logs=[],issues=[],notes=[],cmts=[],works=[];const openC=new Set();
 let view='cal',showId=null,q='',cat='전체',bl='전체',calM=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);
 const showOf=id=>shows.find(s=>s.id===id)||{name:'(지운 공연)',color:'#888888',sm:'',lead:''};
 const itemOf=id=>items.find(i=>i.id===id)||{name:'(지운 장비)',total:0,cat:'기타'};
@@ -273,9 +276,10 @@ async function load(){
     sb.from('logs').select('*').order('at',{ascending:false}).limit(30),
     sb.from('issues').select('*').order('created_at',{ascending:false}),
     sb.from('notes').select('*').order('created_at',{ascending:false}),
-    sb.from('issue_comments').select('*').order('created_at')]);
+    sb.from('issue_comments').select('*').order('created_at'),
+    sb.from('works').select('*').order('sort')]);
   if(r.some(x=>x.error)){liveT.textContent='불러오기 실패';live.classList.remove('on');return}
-  [items,shows,bookings,logs,issues,notes,cmts]=r.map(x=>x.data);
+  [items,shows,bookings,logs,issues,notes,cmts,works]=r.map(x=>x.data);
   render();
 }
 let timer;const reload=()=>{clearTimeout(timer);timer=setTimeout(load,150)};
@@ -283,7 +287,7 @@ let chan;
 function subscribe(){
   if(chan)sb.removeChannel(chan);
   chan=sb.channel('all');
-  for(const t of ['items','shows','bookings','logs','issues','notes','issue_comments'])chan.on('postgres_changes',{event:'*',schema:'public',table:t},reload);
+  for(const t of ['items','shows','bookings','logs','issues','notes','issue_comments','works'])chan.on('postgres_changes',{event:'*',schema:'public',table:t},reload);
   chan.subscribe(s=>{const on=s==='SUBSCRIBED';live.classList.toggle('on',on);liveT.textContent=on?'실시간':'다시 연결 중'});
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!nav.hidden)load()});
@@ -342,7 +346,9 @@ function showsView(){
       <span class="mute" style="display:block;margin:4px 0 8px">${fmt(s.date_from)} ~ ${fmt(s.date_to)}${s.place?' · '+esc(s.place):''}</span>
       <span class="row" style="gap:6px">${s.lead?`<span class="chip">팀장 ${esc(s.lead)}</span>`:''}${s.sm?`<span class="chip">무대감독 ${esc(s.sm)}</span>`:''}</span>
       <span class="mute" style="display:block;margin-top:8px">장비 ${bs.length}종 ${bs.reduce((a,b)=>a+b.qty,0)}개${req?` · <b style="color:var(--bad)">요청 ${req}건</b>`:''}</span>
-    </button>`}).join('')}</div>`:'<div class="empty">아직 공연이 없어요. 공연 넣기를 눌러 주세요.</div>'}`;
+    </button>`}).join('')}</div>`:'<div class="empty">아직 공연 일정이 없어요. 아래 작품을 눌러 일정을 넣어 보세요.</div>'}
+  ${works.length?`<h3 style="margin:22px 0 4px">행복자 작품</h3><p class="sample">작품을 누르면 그 작품으로 공연 일정을 넣어요.</p>
+  <div class="works">${works.map(w=>{const n=shows.filter(s=>s.name===w.name&&D(s.date_to)>=TODAY).length;return `<button data-work="${esc(w.name)}"><b>${esc(w.name)}</b><span>${esc(w.genre)}${n?` · 일정 ${n}`:''}</span></button>`}).join('')}</div>`:''}`;
 }
 /* 공연 한 개 */
 function showPage(s){
@@ -503,7 +509,7 @@ function showForm(s={}){
   const c=s.color||COLORS[shows.length%COLORS.length];
   const names=k=>[...new Set(shows.map(x=>x[k]).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('');
   return `<form id="fsh" data-id="${s.id||''}"><h3>${s.id?'공연 고치기':'공연 넣기'}</h3>
-  <label for="sname">공연 이름</label><input id="sname" required value="${esc(s.name)}">
+  <label for="sname">작품</label><input id="sname" required list="worklist" value="${esc(s.name)}" placeholder="작품을 고르거나 직접 적기"><datalist id="worklist">${works.map(w=>`<option value="${esc(w.name)}">${esc(w.genre)}</option>`).join('')}</datalist>
   <div class="row"><div style="flex:1 1 150px"><label for="slead">담당 팀장</label><input id="slead" list="leads" value="${esc(s.lead)}"><datalist id="leads">${names('lead')}</datalist></div>
   <div style="flex:1 1 150px"><label for="ssm">무대감독</label><input id="ssm" list="sms" value="${esc(s.sm)}"><datalist id="sms">${names('sm')}</datalist></div></div>
   <label for="splace">장소</label><input id="splace" value="${esc(s.place)}">
@@ -569,6 +575,7 @@ document.addEventListener('click',async e=>{
   if(d.catb){cat=d.catb;render();return}
   if(d.new==='item')return openForm(itemForm());
   if(d.new==='show')return openForm(showForm());
+  if(d.work)return openForm(showForm({name:d.work}));
   if('newIss' in d)return openForm(issueForm(d.newIss));
   if(d.editItem)return openForm(itemForm(itemOf(d.editItem)));
   if(d.editShow)return openForm(showForm(showOf(d.editShow)));
@@ -671,6 +678,7 @@ document.addEventListener('submit',async e=>{
     what=`${itemOf(row.item_id).name} ${row.kind} ${row.qty}개${parts?' ('+parts+')':''}${row.due?' · '+fmt(row.due)+'까지 수리 요청':''}`;
   }
   if(f.id==='fsh'){
+    if(!f.dataset.id&&!works.some(w=>w.name===v('sname')))sb.from('works').insert({name:v('sname'),sort:works.length+1});
     const row={name:v('sname'),lead:v('slead'),sm:v('ssm'),place:v('splace'),date_from:v('sfrom'),date_to:v('sto'),color:v('scolor')};
     if(D(row.date_to)<D(row.date_from)){btn.disabled=false;$('ferr').textContent='반납하는 날이 시작보다 앞이에요.';return}
     r=f.dataset.id?await sb.from('shows').update(row).eq('id',f.dataset.id):await sb.from('shows').insert(row).select();
