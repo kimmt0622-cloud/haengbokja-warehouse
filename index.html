@@ -70,6 +70,7 @@ dialog::backdrop{background:#0008}
 .check.yes{outline:2px solid var(--ok)}
 .log{font-size:14px;display:grid;gap:6px;margin:0;padding:0;list-style:none}
 .log li{display:flex;gap:8px;justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0}
+.log.card li{padding:10px 0}.log.card li:last-child{border:0}
 @media (prefers-reduced-motion:no-preference){.bar{transition:filter .15s}.bar:hover{filter:brightness(1.12)}}
 </style>
 <style>
@@ -113,6 +114,7 @@ textarea{font:inherit;font-size:16px;width:100%;min-height:90px;padding:8px 10px
     <button role="tab" data-v="items" aria-selected="false">장비</button>
     <button role="tab" data-v="shows" aria-selected="false">작품</button>
     <button role="tab" data-v="book" aria-selected="false">장비 잡기</button>
+    <button role="tab" data-v="fix" aria-selected="false">수리</button>
     <button role="tab" data-v="me" aria-selected="false">내 정보</button>
   </nav>
 </header>
@@ -139,10 +141,13 @@ let me=''; try{me=localStorage.getItem('hbj-me')||''}catch(e){}
 if(!window.supabase){main.innerHTML='<div class="empty">인터넷 연결을 확인하고 다시 열어 주세요.</div>'}
 else{
 const sb=window.supabase.createClient(URL_,KEY,{auth:{persistSession:true,autoRefreshToken:true}});
-let items=[],shows=[],bookings=[],logs=[],view='board',q='',cat='전체';
+let issues=[],items=[],shows=[],bookings=[],logs=[],view='board',q='',cat='전체';
 const showOf=id=>shows.find(s=>s.id===id)||{name:'(지운 작품)',color:'#888',sm:'',lead:''};
 const itemOf=id=>items.find(i=>i.id===id)||{name:'(지운 장비)',total:0};
 const active=b=>b.state!=='반납';
+const openIss=id=>issues.filter(x=>x.item_id===id&&x.status!=='완료');
+const broken=id=>openIss(id).filter(x=>x.kind==='고장').reduce((a,x)=>a+x.qty,0);
+const usable=it=>Math.max(0,it.total-broken(it.id));
 
 function peakUse(itemId,from,to,skip){
   let peak=0,peakDay=from,who=[];
@@ -160,7 +165,7 @@ function conflicts(){
     if(!bs.length)continue;
     const from=S(new Date(Math.max(TODAY,Math.min(...bs.map(b=>D(b.date_from)))))),to=S(new Date(Math.max(...bs.map(b=>D(b.date_to)))));
     const p=peakUse(it.id,from,to);
-    if(p.peak>it.total)out.push({it,ds:p.peakDay,n:p.peak,who:p.who});
+    if(p.peak>usable(it))out.push({it,ds:p.peakDay,n:p.peak,who:p.who});
   }
   return out;
 }
@@ -168,14 +173,15 @@ const nowOut=it=>bookings.filter(b=>b.item_id===it.id&&b.state==='나감');
 
 async function logIt(what){await sb.from('logs').insert({who:me,what})}
 async function load(){
-  const [a,b,c,d]=await Promise.all([
+  const [a,b,c,d,f]=await Promise.all([
     sb.from('items').select('*').order('cat').order('name'),
     sb.from('shows').select('*').order('date_from'),
     sb.from('bookings').select('*').order('date_from'),
-    sb.from('logs').select('*').order('at',{ascending:false}).limit(30)]);
-  const e=a.error||b.error||c.error||d.error;
+    sb.from('logs').select('*').order('at',{ascending:false}).limit(30),
+    sb.from('issues').select('*').order('created_at',{ascending:false})]);
+  const e=a.error||b.error||c.error||d.error||f.error;
   if(e){liveT.textContent='불러오기 실패';live.classList.remove('on');return}
-  items=a.data;shows=b.data;bookings=c.data;logs=d.data;
+  items=a.data;shows=b.data;bookings=c.data;logs=d.data;issues=f.data;
   render();
 }
 let timer;const reload=()=>{clearTimeout(timer);timer=setTimeout(load,150)};
@@ -183,7 +189,7 @@ let chan;
 function subscribe(){
   if(chan)sb.removeChannel(chan);
   chan=sb.channel('all');
-  for(const t of ['items','shows','bookings','logs'])chan.on('postgres_changes',{event:'*',schema:'public',table:t},reload);
+  for(const t of ['items','shows','bookings','logs','issues'])chan.on('postgres_changes',{event:'*',schema:'public',table:t},reload);
   chan.subscribe(s=>{const on=s==='SUBSCRIBED';live.classList.toggle('on',on);liveT.textContent=on?'실시간 연결됨':'다시 연결 중'});
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&nav.hidden===false)load()});
@@ -221,13 +227,14 @@ function board(){
   const back=bookings.filter(b=>b.state==='나감'&&D(b.date_to)<=add(TODAY,10)).sort((a,b)=>D(a.date_to)-D(b.date_to));
   const go=bookings.filter(b=>b.state==='예약'&&D(b.date_from)<=add(TODAY,7)).sort((a,b)=>D(a.date_from)-D(b.date_from));
   const li=(b,d,cls)=>`<li><span>${esc(itemOf(b.item_id).name)} ${b.qty}개 · ${esc(showOf(b.show_id).name)}</span><span class="chip ${cls}">${D(d)<TODAY?'지남 ':''}${fmt(d)}</span></li>`;
-  return `${calendar()}${cf.map(c=>`<div class="alert"><b>수량 모자람</b> ${esc(c.it.name)}: ${fmt(c.ds)}에 ${c.n}개가 잡혀 있는데 창고에는 ${c.it.total}개뿐이에요. ${c.who.map(b=>esc(showOf(b.show_id).name)+' '+b.qty+'개').join(', ')}</div>`).join('')}
+  return `${calendar()}${cf.map(c=>`<div class="alert"><b>수량 모자람</b> ${esc(c.it.name)}: ${fmt(c.ds)}에 ${c.n}개가 잡혀 있는데 쓸 수 있는 건 ${usable(c.it)}개뿐이에요. ${c.who.map(b=>esc(showOf(b.show_id).name)+' '+b.qty+'개').join(', ')}</div>`).join('')}
   <h2>작품별 기간 막대</h2>
   <p class="sample">노란 세로줄이 오늘이에요. 막대를 누르면 그 작품이 잡은 장비가 보여요.</p>
   <div class="tl"><div class="tlhead"><div class="tlname" style="border:0">작품</div><div class="weeks">${weeks.join('')}</div></div>${rows||'<div class="tlrow"><div class="tlname">이 기간 작품 없음</div><div></div></div>'}</div>
   <div class="grid" style="margin-top:16px">
     <div class="card"><h3>돌아올 장비</h3><p class="mute" style="margin:2px 0 0">열흘 안, 늦은 것 포함</p><ul class="log" style="margin-top:8px">${back.map(b=>li(b,b.date_to,'')).join('')||'<li>없음</li>'}</ul></div>
     <div class="card"><h3>나갈 장비</h3><p class="mute" style="margin:2px 0 0">일주일 안</p><ul class="log" style="margin-top:8px">${go.map(b=>li(b,b.date_from,'out')).join('')||'<li>없음</li>'}</ul></div>
+    <div class="card"><h3>수리·빠짐</h3><ul class="log" style="margin-top:8px">${issues.filter(x=>x.status!=='완료').slice(0,5).map(x=>`<li><span>${esc(itemOf(x.item_id).name)} ${x.kind==='빠짐'?'빠짐':'고장'} ${x.qty}개${x.parts?' · '+esc(x.parts):''}</span><span class="chip bad">${x.due?fmt(x.due)+'까지':x.status}</span></li>`).join('')||'<li>없음</li>'}</ul></div>
     <div class="card"><h3>최근 기록</h3><ul class="log" style="margin-top:8px">${logs.slice(0,8).map(l=>`<li><span>${esc(l.what)}<br><span class="mute">${esc(l.who)}</span></span><span class="mute">${ago(l.at)}</span></li>`).join('')||'<li>없음</li>'}</ul></div>
   </div>`;
 }
@@ -243,6 +250,7 @@ function itemsView(){
     return `<button class="item" data-item="${it.id}">
       <span><b>${esc(it.name)}</b> <span class="mute">${esc(it.cat)}${it.loc?' · '+esc(it.loc):''}</span></span>
       <span class="chip ${n?'out':''} ${it.total-n<0?'bad':''}">창고 ${it.total-n} / ${it.total}</span>
+      ${openIss(it.id).length?`<span class="chip bad" style="grid-column:1/-1;justify-self:start">수리·빠짐 ${openIss(it.id).length}건</span>`:''}
       <span class="meter">${out.map(b=>`<i style="width:${Math.min(100,b.qty/Math.max(it.total,1)*100)}%;background:${col(showOf(b.show_id).color)}"></i>`).join('')}</span>
       <span class="who">${out.length?out.map(b=>`${esc(showOf(b.show_id).name)} ${b.qty}개 ${fmt(b.date_to)}까지`).join(', '):'지금 모두 창고에 있어요'}${next?` · 다음 예약 ${fmt(next.date_from)} ${esc(showOf(next.show_id).name)}`:''}</span>
     </button>`}).join('')||`<div class="empty">${items.length?'찾는 장비가 없어요.':'아직 장비가 없어요. 장비 넣기를 눌러 주세요.'}</div>`}</div>`;
@@ -270,7 +278,7 @@ function bookingLi(b,label){
 let preShow='';
 let calM=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);
 const DOW=['일','월','화','수','목','금','토'];
-function shortDays(){const set=new Set();for(const c of items){const bs=bookings.filter(b=>b.item_id===c.id&&active(b));const days=new Set();for(const b of bs)for(let d=D(b.date_from);d<=D(b.date_to);d=add(d,1))days.add(S(d));for(const ds of days){const n=bs.filter(b=>D(b.date_from)<=D(ds)&&D(ds)<=D(b.date_to)).reduce((a,b)=>a+b.qty,0);if(n>c.total)set.add(ds)}}return set}
+function shortDays(){const set=new Set();for(const c of items){const bs=bookings.filter(b=>b.item_id===c.id&&active(b));const days=new Set();for(const b of bs)for(let d=D(b.date_from);d<=D(b.date_to);d=add(d,1))days.add(S(d));for(const ds of days){const n=bs.filter(b=>D(b.date_from)<=D(ds)&&D(ds)<=D(b.date_to)).reduce((a,b)=>a+b.qty,0);if(n>usable(c))set.add(ds)}}return set}
 function calendar(){
   const first=add(calM,-calM.getDay()),short=shortDays(),cells=[];
   for(let i=0;i<42;i++){const d=add(first,i),ds=S(d);if(i>=35&&d.getMonth()!==calM.getMonth())break;
@@ -280,8 +288,8 @@ function calendar(){
   <div class="calgrid">${DOW.map(x=>`<div class="dow">${x}</div>`).join('')}${cells.join('')}</div></div>`;
 }
 const dayDlg=ds=>()=>{const d=D(ds);const on=shows.filter(s=>D(s.date_from)<=d&&d<=D(s.date_to));const bs=bookings.filter(b=>active(b)&&D(b.date_from)<=d&&d<=D(b.date_to));
-  const short=items.map(it=>({it,n:bs.filter(b=>b.item_id===it.id).reduce((a,b)=>a+b.qty,0)})).filter(x=>x.n>x.it.total);
-  return `<h3>${d.getMonth()+1}월 ${d.getDate()}일 ${DOW[d.getDay()]}요일</h3>${short.map(x=>`<div class="alert"><b>수량 모자람</b> ${esc(x.it.name)} ${x.n}개 잡힘, 창고 ${x.it.total}개</div>`).join('')}
+  const short=items.map(it=>({it,n:bs.filter(b=>b.item_id===it.id).reduce((a,b)=>a+b.qty,0)})).filter(x=>x.n>usable(x.it));
+  return `<h3>${d.getMonth()+1}월 ${d.getDate()}일 ${DOW[d.getDay()]}요일</h3>${short.map(x=>`<div class="alert"><b>수량 모자람</b> ${esc(x.it.name)} ${x.n}개 잡힘, 쓸 수 있는 것 ${usable(x.it)}개</div>`).join('')}
   ${on.map(s=>`<div class="card" style="border-left:6px solid ${col(s.color)};margin-bottom:10px"><b>${esc(s.name)}</b> <span class="mute">${esc([s.lead,s.sm].filter(Boolean).join(' · '))}</span>
   <ul class="log" style="margin-top:6px">${bs.filter(b=>b.show_id===s.id).map(b=>bookingLi(b,'item')).join('')||'<li class="mute">잡은 장비 없음</li>'}</ul></div>`).join('')||'<p class="mute">이날 쓰는 작품이 없어요.</p>'}`};
 function bookView(){
@@ -310,9 +318,37 @@ function checkForm(){
   const box=f.querySelector('#chk'),save=f.querySelector('#fsave');
   if(!from||!to||D(to)<D(from)||qty<1){box.className='check no';box.textContent='날짜와 수량을 확인해 주세요. 돌려주는 날은 가져가는 날과 같거나 뒤여야 해요.';save.disabled=true;return}
   const {peak,peakDay,who}=peakUse(it.id,from,to,f.dataset.id);
-  const left=it.total-peak;save.disabled=false;
-  if(qty<=left){box.className='check yes';box.innerHTML=`<b>가능해요.</b> 이 기간에 가장 적게 남을 때도 ${left}개가 창고에 있어요.`}
+  const left=usable(it)-peak;save.disabled=false;const bk=broken(it.id);
+  if(qty<=left){box.className='check yes';box.innerHTML=`<b>가능해요.</b> 이 기간에 가장 적게 남을 때도 ${left}개가 창고에 있어요.${bk?` 고장 ${bk}개는 빼고 셌어요.`:''}`}
   else{box.className='check no';box.innerHTML=`<b>${qty-Math.max(left,0)}개가 모자라요.</b> ${fmt(peakDay)}에 ${who.map(b=>`${esc(showOf(b.show_id).name)} ${b.qty}개`).join(', ')||'다른 예약'}가 잡혀 있어 ${Math.max(left,0)}개만 남아요. 그래도 넣으면 한눈에 화면에 모자람 경고가 떠요.`}
+}
+function issueLi(x){
+  const it=itemOf(x.item_id),next=x.status==='접수'?'수리 시작':x.status==='수리 중'?'완료':null;
+  return `<li><span><b>${esc(it.name)}</b> <span class="chip ${x.status==='완료'?'':'bad'}">${x.kind==='빠짐'?'빠짐':'고장'} ${x.qty}개</span><br>
+    ${x.parts?`<span>${esc(x.parts)}</span><br>`:''}${x.note?`<span class="mute">${esc(x.note)}</span><br>`:''}${x.due&&x.status!=='완료'?`<span class="chip ${D(x.due)<=add(TODAY,3)?'out':''}">${D(x.due)<TODAY?'늦음 · ':''}${fmt(x.due)}까지 필요</span><br>`:''}<span class="mute">${esc(x.who)} · ${ago(x.created_at)}${x.status==='완료'&&x.done_at?' · 완료 '+ago(x.done_at):''}</span></span>
+    <span class="row" style="gap:6px;justify-content:flex-end;align-items:flex-start"><span class="chip">${x.status}</span>${next?`<button class="btn ghost sm" data-iss-next="${x.id}">${next}</button>`:''}</span></li>`;
+}
+function fixView(){
+  const open=issues.filter(x=>x.status!=='완료').sort((a,b)=>(a.due?D(a.due):9e15)-(b.due?D(b.due):9e15)),done=issues.filter(x=>x.status==='완료').slice(0,15);
+  return `<div class="top"><h2>수리 요청</h2>${items.length?'<button class="btn" data-new-iss="">고장·빠진 품목 알리기</button>':''}</div>
+  <p class="sample">고장으로 올린 수량은 고칠 때까지 예약 가능한 수량에서 빠져요.</p>
+  ${open.length?`<ul class="log card">${open.map(issueLi).join('')}</ul>`:'<div class="empty">지금 고칠 것이 없어요.</div>'}
+  ${done.length?`<h3 style="margin:20px 0 6px">끝난 수리</h3><ul class="log card" style="opacity:.75">${done.map(issueLi).join('')}</ul>`:''}`;
+}
+function issueForm(itemId){
+  const it=items.find(i=>i.id===itemId)||items[0];
+  const parts=(it.parts||'').split(/[,，]/).map(x=>x.trim()).filter(Boolean);
+  return `<form id="fis"><h3>고장·빠진 품목 알리기</h3>
+  <label for="xi">장비</label><select id="xi">${items.map(i=>`<option value="${i.id}" ${i.id===it.id?'selected':''}>${esc(i.name)}</option>`).join('')}</select>
+  <label>무슨 일인가요</label><div class="row" id="xk"><label class="chip" style="padding:8px 14px;font-size:15px;color:var(--ink)"><input type="radio" name="xk" value="고장" checked style="width:auto;min-height:0"> 고장·수리 필요</label>
+  <label class="chip" style="padding:8px 14px;font-size:15px;color:var(--ink)"><input type="radio" name="xk" value="빠짐" style="width:auto;min-height:0"> 품목이 빠짐</label></div>
+  ${parts.length?`<label>어떤 품목인가요</label><div class="row">${parts.map(x=>`<label class="chip" style="padding:8px 12px;font-size:15px;color:var(--ink)"><input type="checkbox" name="xp" value="${esc(x)}" style="width:auto;min-height:0"> ${esc(x)}</label>`).join('')}</div>`:'<p class="mute" style="margin:8px 0 0">이 장비는 구성 품목이 아직 없어요. 장비 고치기에서 넣을 수 있어요.</p>'}
+  <label for="xq">몇 개</label><input id="xq" type="number" min="1" inputmode="numeric" value="1" style="max-width:120px">
+  <label for="xn">고장 내용</label><textarea id="xn" placeholder="예: 전원이 안 들어옴, 클램프 하나 없음"></textarea>
+  <label for="xd">언제까지 고쳐지면 좋을까요</label><input id="xd" type="date" style="max-width:220px">
+  <p class="mute" style="margin:4px 0 0">다음 공연에 써야 하는 날을 넣어 주세요. 비워 둬도 돼요.</p>
+  <p class="err" id="ferr"></p>
+  <div class="row"><button class="btn">올리기</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`;
 }
 function meView(){
   return `<h2>내 정보</h2><div class="card" style="max-width:480px">
@@ -325,7 +361,7 @@ function render(){
   if(dlg.open&&dlg.dataset.kind==='view')reopen();
   nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===view));
   const f=document.activeElement;if(f&&main.contains(f)&&f.id&&f.id!=='q')return; /* 입력 중이면 화면을 덮지 않음 */
-  main.innerHTML={board,items:itemsView,shows:showsView,book:bookView,me:meView}[view]();
+  main.innerHTML={board,items:itemsView,shows:showsView,book:bookView,fix:fixView,me:meView}[view]();
   checkForm();
 }
 let lastDlg=null;
@@ -335,7 +371,10 @@ function openForm(html){lastDlg=null;dlg.dataset.kind='form';dlgBody.innerHTML=h
 const itemDlg=id=>()=>{const it=itemOf(id),n=nowOut(it).reduce((a,b)=>a+b.qty,0);const bs=bookings.filter(b=>b.item_id===id);
   return `<div class="top"><h3>${esc(it.name)}</h3><button class="btn ghost sm" data-edit-item="${id}">고치기</button></div><p class="mute" style="margin:0 0 12px">${esc(it.cat)}${it.loc?' · '+esc(it.loc):''}${it.memo?' · '+esc(it.memo):''}</p>
   <div class="row" style="gap:24px;margin-bottom:14px"><div><div class="big">${it.total-n}</div><span class="mute">지금 창고에</span></div><div><div class="big">${n}</div><span class="mute">밖에 나감</span></div></div>
-  <ul class="log">${bs.map(b=>bookingLi(b,'show')).join('')||'<li>예약 없음</li>'}</ul>`};
+  ${it.parts?`<p style="margin:0 0 10px"><span class="mute">구성 품목</span> ${esc(it.parts)}</p>`:''}
+  <button class="btn" data-new-iss="${id}" style="margin-bottom:12px">고장·빠진 품목 알리기</button>
+  ${openIss(id).length?`<h3 style="margin:6px 0">수리·빠짐</h3><ul class="log">${openIss(id).map(issueLi).join('')}</ul>`:''}
+  <h3 style="margin:12px 0 4px">예약</h3><ul class="log">${bs.map(b=>bookingLi(b,'show')).join('')||'<li>예약 없음</li>'}</ul>`};
 const showDlg=id=>()=>{const s=showOf(id),bs=bookings.filter(b=>b.show_id===id);
   return `<h3>${esc(s.name)}</h3><p class="mute" style="margin:0 0 10px">${fmt(s.date_from)} ~ ${fmt(s.date_to)}${s.place?' · '+esc(s.place):''}</p>
   <div class="row" style="margin-bottom:12px">${s.lead?`<span class="chip">${esc(s.lead)}</span>`:''}${s.sm?`<span class="chip">${esc(s.sm)}</span>`:''}</div>
@@ -347,6 +386,7 @@ function itemForm(it={}){
   <datalist id="cats">${[...new Set(['조명','음향','무대','소품','의상','전기','특수효과',...items.map(i=>i.cat)])].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
   <div style="flex:0 1 110px"><label for="itot">전체 수량</label><input id="itot" type="number" min="0" inputmode="numeric" value="${it.total??1}"></div></div>
   <label for="iloc">창고 위치</label><input id="iloc" value="${esc(it.loc)}" placeholder="예: A동 2번 선반">
+  <label for="iparts">구성 품목</label><input id="iparts" value="${esc(it.parts)}" placeholder="쉼표로 나눠 적기. 예: 본체, 전원선, 클램프, 안전줄">
   <label for="imemo">메모</label><input id="imemo" value="${esc(it.memo)}">
   <p class="err" id="ferr"></p>
   <div class="row"><button class="btn">저장</button><button type="button" class="btn ghost" data-close>취소</button>${it.id?`<button type="button" class="btn danger" data-del-item="${it.id}">장비 지우기</button>`:''}</div></form>`;
@@ -383,6 +423,10 @@ document.addEventListener('click',async e=>{
   if(d.day)return openView(dayDlg(d.day));
   if(d.show)return openView(showDlg(d.show));
   if(d.item)return openView(itemDlg(d.item));
+  if('newIss' in d)return openForm(issueForm(d.newIss));
+  if(d.issNext){const x=issues.find(i=>i.id===d.issNext);const ns=x.status==='접수'?'수리 중':'완료';t.disabled=true;
+    const {error}=await sb.from('issues').update({status:ns,done_at:ns==='완료'?new Date().toISOString():null}).eq('id',x.id);
+    if(!error){x.status=ns;if(ns==='완료')x.done_at=new Date().toISOString();logIt(`${itemOf(x.item_id).name} ${ns==='완료'?'수리 완료':'수리 시작'}`);render()}else t.disabled=false;return}
   if(d.new==='item')return openForm(itemForm());
   if(d.new==='show')return openForm(showForm());
   if(d.editItem)return openForm(itemForm(itemOf(d.editItem)));
@@ -404,6 +448,7 @@ document.addEventListener('input',e=>{
   if(id==='q'){q=e.target.value;const p=e.target.selectionStart;main.innerHTML=itemsView();const n=document.getElementById('q');n.focus();n.setSelectionRange(p,p)}
   if(id==='cat'){cat=e.target.value;e.target.blur();render()}
   if(['fi','ff','ft','fq'].includes(id))checkForm();
+  if(id==='xi'){dlgBody.innerHTML=issueForm(e.target.value);return}
   if(id==='fs'){const s=showOf(e.target.value),f=e.target.form;f.querySelector('#ff').value=s.date_from;f.querySelector('#ft').value=s.date_to;checkForm()}
 });
 document.addEventListener('submit',async e=>{
@@ -426,9 +471,15 @@ document.addEventListener('submit',async e=>{
     if(!r.error&&!f.dataset.id){view='board'}
   }
   if(f.id==='fit'){
-    const row={name:v('iname'),cat:v('icat')||'기타',total:Math.max(0,+v('itot')||0),loc:v('iloc'),memo:v('imemo')};
+    const row={name:v('iname'),cat:v('icat')||'기타',total:Math.max(0,+v('itot')||0),loc:v('iloc'),memo:v('imemo'),parts:v('iparts')};
     r=f.dataset.id?await sb.from('items').update(row).eq('id',f.dataset.id):await sb.from('items').insert(row);
     what=`장비 ${f.dataset.id?'고침':'넣음'}: ${row.name} ${row.total}개`;
+  }
+  if(f.id==='fis'){
+    const parts=[...f.querySelectorAll('[name=xp]:checked')].map(x=>x.value).join(', ');
+    const row={item_id:v('xi'),kind:f.querySelector('[name=xk]:checked').value,parts,qty:Math.max(1,+v('xq')||1),note:v('xn'),who:me,due:v('xd')||null};
+    r=await sb.from('issues').insert(row);
+    what=`${itemOf(row.item_id).name} ${row.kind==='빠짐'?'품목 빠짐':'고장'} ${row.qty}개 알림${parts?' ('+parts+')':''}${row.due?' · '+fmt(row.due)+'까지 수리 요청':''}`;
   }
   if(f.id==='fsh'){
     const row={name:v('sname'),lead:v('slead'),sm:v('ssm'),place:v('splace'),date_from:v('sfrom'),date_to:v('sto'),color:v('scolor')};
