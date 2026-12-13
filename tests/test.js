@@ -17,6 +17,10 @@ const path=require('path');const OUT=process.env.OUT||'/tmp/t';
  for(const [nm,c,tot,parts] of [['LED 파 조명','조명','10','본체, 전원선, 클램프'],['무선 마이크','음향','6',''],['덧마루 1×2m','세트','20','']]){
   await p.click('[data-new=item]');await p.fill('#iname',nm);await p.selectOption('#icat',c);await p.fill('#itot',tot);if(parts)await p.fill('#iparts',parts);await sub('#fit');await w();}
  console.log('bldg B count:',await p.textContent('[data-bl=B동]'));
+ // 사진
+ await p.click('.item >> nth=0');await p.click('[data-edit-item]');await p.setInputFiles('#phin',[path.join(__dirname,'sample.png')]);await w();await sub('#fit');await p.waitForTimeout(800);
+ console.log('photos:',JSON.stringify(await p.evaluate(()=>window.__db().items.map(i=>(i.photos||[]).length))));
+ await p.click('.item >> nth=0');await w();await p.screenshot({path:OUT+'/photo.png'});await p.click('.gallery img');await w();await p.screenshot({path:OUT+'/zoom.png'});await p.click('[data-unzoom]');await p.click('[data-close]');
  // 공연 둘
  await p.click('nav [data-v=shows]');
  for(const [nm,lead] of [['봄날의 정원','이수진'],['달빛 우체국','최민호']]){await p.click('nav [data-v=shows]');await p.click('[data-new=show]');await p.fill('#sname',nm);await p.fill('#slead',lead);await sub('#fsh');await w();}

@@ -70,7 +70,7 @@ dialog::backdrop{background:#0008}
 .check.yes{outline:2px solid var(--ok)}
 .log{font-size:14px;display:grid;gap:6px;margin:0;padding:0;list-style:none}
 .log li{display:flex;gap:8px;justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0}
-.log.card li{padding:10px 0}.log.card li:last-child{border:0}
+.log.card{padding:4px 14px}.log.card li{padding:10px 0}.log.card li:last-child{border:0}
 @media (prefers-reduced-motion:no-preference){.bar{transition:filter .15s}.bar:hover{filter:brightness(1.12)}}
 </style>
 <style>
@@ -131,6 +131,18 @@ li.done .tick>span{text-decoration:line-through;color:var(--mute)}
 .sticky{position:sticky;bottom:-18px;background:var(--bg);padding:12px 0;margin-bottom:-6px;border-top:1px solid var(--line)}
 .pickc{padding:8px 12px;font-size:15px;color:var(--ink);display:inline-flex;gap:6px;align-items:center;cursor:pointer;margin:0}
 .nowrap{white-space:nowrap}
+.thumb{width:52px;height:52px;border-radius:10px;object-fit:cover;background:var(--soft);flex:none;display:block}
+.thumb.ph{display:grid;place-items:center;color:var(--mute);font-size:12px;border:1px dashed var(--line)}
+.iname{display:flex;gap:10px;align-items:center}
+.gallery{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 0 12px}
+.gallery img{height:220px;max-width:85%;border-radius:12px;object-fit:cover;scroll-snap-align:start;flex:none;cursor:zoom-in}
+.phs{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.phs span{position:relative}
+.phs .thumb{width:72px;height:72px}
+.phs button{position:absolute;top:-8px;right:-8px;width:28px;height:28px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:16px;cursor:pointer}
+.addph{width:72px;height:72px;border:2px dashed var(--line);border-radius:10px;display:grid;place-items:center;color:var(--mute);font-size:13px;text-align:center;cursor:pointer;line-height:1.2}
+.addph input{position:absolute;width:1px;height:1px;opacity:0}
+.big-img{width:100%;max-height:75vh;object-fit:contain;border-radius:12px;background:#000}
 dialog{max-height:90vh}.dlg{max-height:90vh;overflow:auto}
 </style>
 </head>
@@ -212,6 +224,31 @@ function shortList(){
   return {out,days};
 }
 
+const photoUrl=p=>sb.storage.from('photos').getPublicUrl(p).data.publicUrl;
+const thumb=(arr,cls='thumb')=>arr&&arr.length?`<img class="${cls}" src="${esc(photoUrl(arr[0]))}" alt="" loading="lazy">`:'';
+async function shrink(file){
+  try{
+    const bmp=await createImageBitmap(file),k=Math.min(1,1280/Math.max(bmp.width,bmp.height));
+    const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+    c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+    return await new Promise(r=>c.toBlob(r,'image/jpeg',0.82));
+  }catch(e){return file.size<3e6?file:null}
+}
+async function uploadAll(files,folder){
+  const out=[];
+  for(const f of files){const blob=await shrink(f);if(!blob)continue;
+    const path=`${folder}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
+    const {error}=await sb.storage.from('photos').upload(path,blob,{contentType:'image/jpeg'});
+    if(!error)out.push(path)}
+  return out;
+}
+let pend={keep:[],add:[]};
+function photoEdit(){
+  return `<div class="phs" id="phs">${pend.keep.map((p,i)=>`<span><img class="thumb" src="${esc(photoUrl(p))}" alt=""><button type="button" data-rmk="${i}" aria-label="사진 빼기">×</button></span>`).join('')}
+  ${pend.add.map((f,i)=>`<span><img class="thumb" src="${f.url}" alt=""><button type="button" data-rma="${i}" aria-label="사진 빼기">×</button></span>`).join('')}
+  <label class="addph">사진<br>추가<input type="file" accept="image/*" multiple id="phin"></label></div>`;
+}
+const drawPh=()=>{const e=$('phs');if(e)e.outerHTML=photoEdit()};
 async function logIt(what){await sb.from('logs').insert({who:me,what})}
 async function load(){
   const r=await Promise.all([
@@ -332,7 +369,7 @@ function pickDlg(){
   <div class="chips scroll" style="margin-top:12px">${cats.map(c=>`<button type="button" data-pcat="${esc(c)}" class="${pick.cat===c?'on':''}">${esc(c)}</button>`).join('')}</div>
   <input id="pq" placeholder="장비 찾기" value="${esc(pick.q)}" style="margin:8px 0">
   <ul class="log picklist">${list.map(it=>{const v=pick.qty[it.id]||0,{peak}=peakUse(it.id,pick.from,pick.to,pick.show),left=usable(it)-peak;
-    return `<li><span><b>${esc(it.name)}</b><br><span class="mute">${esc(it.bldg)} · 남는 수 <b style="color:${v>left?'var(--bad)':'inherit'}">${Math.max(left,0)}</b>/${it.total}</span></span>
+    return `<li><span class="iname">${thumb(it.photos)}<span><b>${esc(it.name)}</b><br><span class="mute">${esc(it.bldg)} · 남는 수 <b style="color:${v>left?'var(--bad)':'inherit'}">${Math.max(left,0)}</b>/${it.total}</span></span></span>
     <span class="stepper"><button type="button" data-pm="${it.id}" data-d="-1" aria-label="빼기">−</button><input inputmode="numeric" data-pv="${it.id}" value="${v}" aria-label="${esc(it.name)} 수량"><button type="button" data-pm="${it.id}" data-d="1" aria-label="더하기">+</button></span></li>`}).join('')||'<li class="mute">장비가 없어요. 창고 칸에서 먼저 넣어 주세요.</li>'}</ul>
   <p class="err" id="ferr"></p>
   <div class="row sticky"><button class="btn" data-pick-save>${n}종 담기</button><button type="button" class="btn ghost" data-close>취소</button></div>`;
@@ -383,7 +420,7 @@ function itemsView(){
     const n=outNow(it.id),out=bookings.filter(b=>b.item_id===it.id&&b.state==='나감'),iss=openIss(it.id).length;
     const next=bookings.filter(b=>b.item_id===it.id&&b.state==='예약').sort((a,b)=>D(a.date_from)-D(b.date_from))[0];
     return `<button class="item" data-item="${it.id}">
-      <span><b>${esc(it.name)}</b> <span class="mute">${esc(it.cat)} · ${esc(it.bldg)}${it.loc?' '+esc(it.loc):''}</span></span>
+      <span class="iname">${thumb(it.photos)||'<span class="thumb ph">사진<br>없음</span>'}<span><b>${esc(it.name)}</b><br><span class="mute">${esc(it.cat)} · ${esc(it.bldg)}${it.loc?' '+esc(it.loc):''}</span></span></span>
       <span class="chip ${n?'out':''}">창고 ${it.total-n} / ${it.total}</span>
       ${iss?`<span class="chip bad" style="grid-column:1/-1;justify-self:start">수리·빠짐 ${iss}건</span>`:''}
       <span class="meter">${out.map(b=>`<i style="width:${Math.min(100,b.qty/Math.max(it.total,1)*100)}%;background:${col(showOf(b.show_id).color)}"></i>`).join('')}</span>
@@ -393,6 +430,7 @@ function itemsView(){
 const itemDlg=id=>()=>{const it=itemOf(id),n=outNow(id),bs=bookings.filter(b=>b.item_id===id&&active(b)),bk=broken(id);
   return `<div class="top"><h3>${esc(it.name)}</h3><button class="btn ghost sm" data-edit-item="${id}">고치기</button></div>
   <p class="mute" style="margin:0 0 12px">${esc(it.cat)} · ${esc(it.bldg)}${it.loc?' '+esc(it.loc):''}${it.memo?' · '+esc(it.memo):''}</p>
+  ${it.photos&&it.photos.length?`<div class="gallery">${it.photos.map(p=>`<img src="${esc(photoUrl(p))}" alt="${esc(it.name)} 사진" data-zoom="${esc(p)}">`).join('')}</div>`:`<p class="mute">사진이 없어요. 고치기에서 넣을 수 있어요.</p>`}
   <div class="row" style="gap:24px;margin-bottom:12px"><div><div class="big">${it.total-n-bk}</div><span class="mute">바로 쓸 수 있음</span></div><div><div class="big">${n}</div><span class="mute">밖에 나감</span></div>${bk?`<div><div class="big" style="color:var(--bad)">${bk}</div><span class="mute">고장</span></div>`:''}</div>
   ${it.parts?`<p style="margin:0 0 10px"><span class="mute">구성 품목</span> ${esc(it.parts)}</p>`:''}
   <button class="btn ghost" data-new-iss="${id}">고장·빠진 품목 알리기</button>
@@ -401,6 +439,7 @@ const itemDlg=id=>()=>{const it=itemOf(id),n=outNow(id),bs=bookings.filter(b=>b.
 function itemForm(it={}){
   const c=it.cat||'조명';
   return `<form id="fit" data-id="${it.id||''}"><h3>${it.id?'장비 고치기':'장비 넣기'}</h3>
+  <label>사진</label>${(pend={keep:[...(it.photos||[])],add:[]},photoEdit())}
   <label for="iname">장비 이름</label><input id="iname" required value="${esc(it.name)}" placeholder="예: LED 파 조명">
   <div class="row"><div style="flex:1 1 130px"><label for="icat">분류</label><select id="icat">${[...new Set([...CATS,...items.map(i=>i.cat)])].map(x=>`<option ${x===c?'selected':''}>${esc(x)}</option>`).join('')}</select></div>
   <div style="flex:0 1 100px"><label for="ibl">창고</label><select id="ibl">${['A동','B동'].map(x=>`<option ${x===(it.bldg||BLDG[c]||'A동')?'selected':''}>${x}</option>`).join('')}</select></div>
@@ -415,7 +454,7 @@ function itemForm(it={}){
 function issueLi(x){
   const it=itemOf(x.item_id),next=x.status==='접수'?'수리 시작':x.status==='수리 중'?'완료':null;
   return `<li><span><b>${esc(it.name)}</b> <span class="chip ${x.status==='완료'?'':'bad'}">${x.kind} ${x.qty}개</span><br>
-    ${x.parts?`<span>${esc(x.parts)}</span><br>`:''}${x.note?`<span class="mute">${esc(x.note)}</span><br>`:''}${x.due&&x.status!=='완료'?`<span class="chip ${D(x.due)<=add(TODAY,3)?'out':''}">${D(x.due)<TODAY?'늦음 · ':''}${fmt(x.due)}까지 필요</span><br>`:''}<span class="mute">${esc(x.who)} · ${ago(x.created_at)}${x.status==='완료'&&x.done_at?' · 완료 '+ago(x.done_at):''}</span></span>
+    ${x.parts?`<span>${esc(x.parts)}</span><br>`:''}${x.note?`<span class="mute">${esc(x.note)}</span><br>`:''}${x.due&&x.status!=='완료'?`<span class="chip ${D(x.due)<=add(TODAY,3)?'out':''}">${D(x.due)<TODAY?'늦음 · ':''}${fmt(x.due)}까지 필요</span><br>`:''}${x.photos&&x.photos.length?`<span class="phs">${x.photos.map(p=>`<img class="thumb" src="${esc(photoUrl(p))}" alt="" data-zoom="${esc(p)}" style="cursor:zoom-in">`).join('')}</span>`:''}<span class="mute">${esc(x.who)} · ${ago(x.created_at)}${x.status==='완료'&&x.done_at?' · 완료 '+ago(x.done_at):''}</span></span>
     <span class="row" style="gap:6px;justify-content:flex-end;align-items:flex-start"><span class="chip">${x.status}</span>${next?`<button class="btn ghost sm" data-iss-next="${x.id}">${next}</button>`:''}</span></li>`;
 }
 function fixView(){
@@ -435,6 +474,7 @@ function issueForm(itemId){
   <div class="row"><div style="flex:0 1 110px"><label for="xq">몇 개</label><input id="xq" type="number" min="1" inputmode="numeric" value="1"></div>
   <div style="flex:1 1 180px"><label for="xd">언제까지 고쳐지면 좋을까요</label><input id="xd" type="date"></div></div>
   <label for="xn">고장 내용</label><textarea id="xn" placeholder="예: 전원이 안 들어옴"></textarea>
+  <label>사진</label>${(pend={keep:[],add:[]},photoEdit())}
   <p class="err" id="ferr"></p>
   <div class="row"><button class="btn">올리기</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`;
 }
@@ -478,7 +518,7 @@ function render(){
   main.innerHTML={cal:calView,shows:showsView,items:itemsView,fix:fixView}[view]();
 }
 const closeRow=`<div class="row" style="margin-top:14px"><button class="btn ghost" data-close>닫기</button></div>`;
-let lastDlg=null;
+let lastDlg=null,zoomBack=null;
 function openView(fn){lastDlg=fn;dlg.dataset.kind='view';dlgBody.innerHTML=fn()+closeRow;if(!dlg.open)dlg.showModal()}
 function openForm(html){lastDlg=null;dlg.dataset.kind=html.includes('data-pick-save')?'pick':'form';dlgBody.innerHTML=html;if(!dlg.open)dlg.showModal()}
 function go(v,id){view=v;showId=id||null;if(dlg.open)dlg.close();render();window.scrollTo(0,0)}
@@ -493,7 +533,13 @@ nav.addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.da
 meBtn.onclick=()=>openForm(meForm());
 dlg.addEventListener('close',()=>{lastDlg=null;pick=null;dlg.dataset.kind=''});
 document.addEventListener('click',async e=>{
+  const z=e.target.closest('img[data-zoom]');if(z){const back=dlg.open?dlgBody.innerHTML:null,kind=dlg.dataset.kind,ld=lastDlg;
+    openForm(`<img class="big-img" src="${esc(photoUrl(z.dataset.zoom))}" alt=""><div class="row" style="margin-top:12px"><button class="btn ghost" ${back!==null?'data-unzoom':'data-close'}>${back!==null?'‹ 돌아가기':'닫기'}</button></div>`);
+    zoomBack=back!==null?{html:back,kind,ld}:null;return}
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if('unzoom' in d&&zoomBack){dlgBody.innerHTML=zoomBack.html;dlg.dataset.kind=zoomBack.kind;lastDlg=zoomBack.ld;zoomBack=null;return}
+  if(d.rmk){pend.keep.splice(+d.rmk,1);drawPh();return}
+  if(d.rma){URL.revokeObjectURL(pend.add[+d.rma].url);pend.add.splice(+d.rma,1);drawPh();return}
   if('close' in d){dlg.close();return}
   if('back' in d)return go('shows');
   if(d.cal){calM=new Date(calM.getFullYear(),calM.getMonth()+(+d.cal),1);render();return}
@@ -529,6 +575,7 @@ document.addEventListener('click',async e=>{
 document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.dataset.done){const {error}=await sb.from('notes').update({done:t.checked}).eq('id',t.dataset.done);if(!error){const n=notes.find(x=>x.id===t.dataset.done);n.done=t.checked;if(t.checked)logIt(`${showOf(n.show_id).name} 요청 처리: ${n.body}`);render()}}
+  if(t.id==='phin'){for(const f of t.files)pend.add.push({file:f,url:URL.createObjectURL(f)});drawPh();return}
   if(t.id==='cat'){cat=t.value;t.blur();render()}
   if(t.id==='xi'){dlgBody.innerHTML=issueForm(t.value)}
   if(t.id==='icat'){const b=$('ibl');if(b&&!$('fit').dataset.id)b.value=BLDG[t.value]||'A동'}
@@ -575,13 +622,20 @@ document.addEventListener('submit',async e=>{
     what=`${showOf(b.show_id).name} · ${itemOf(b.item_id).name} ${row.qty}개 고침 (${row.state})`;
   }
   if(f.id==='fit'){
-    const row={name:v('iname'),cat:v('icat')||'기타',bldg:v('ibl')||'A동',total:Math.max(0,+v('itot')||0),loc:v('iloc'),memo:v('imemo'),parts:v('iparts')};
+    if(pend.add.length)btn.textContent='사진 올리는 중…';
+    const up=await uploadAll(pend.add.map(x=>x.file),'items');
+    const row={name:v('iname'),cat:v('icat')||'기타',bldg:v('ibl')||'A동',total:Math.max(0,+v('itot')||0),loc:v('iloc'),memo:v('imemo'),parts:v('iparts'),photos:[...pend.keep,...up]};
+    if(up.length<pend.add.length){btn.textContent='저장';btn.disabled=false;$('ferr').textContent='사진 일부를 올리지 못했어요. 다시 눌러 주세요.';pend.add=pend.add.slice(up.length);pend.keep=row.photos;drawPh();return}
+    const old=f.dataset.id?itemOf(f.dataset.id).photos||[]:[],gone=old.filter(p=>!row.photos.includes(p));
     r=f.dataset.id?await sb.from('items').update(row).eq('id',f.dataset.id):await sb.from('items').insert(row);
-    what=`장비 ${f.dataset.id?'고침':'넣음'}: ${row.name} ${row.total}개`;
+    what=`장비 ${f.dataset.id?'고침':'넣음'}: ${row.name} ${row.total}개${up.length?' · 사진 '+up.length+'장':''}`;
+    if(!r.error&&gone.length)sb.storage.from('photos').remove(gone);
   }
   if(f.id==='fis'){
     const parts=[...f.querySelectorAll('[name=xp]:checked')].map(x=>x.value).join(', ');
-    const row={item_id:v('xi'),kind:f.querySelector('[name=xk]:checked').value,parts,qty:Math.max(1,+v('xq')||1),note:v('xn'),who:me,due:v('xd')||null};
+    if(pend.add.length)btn.textContent='사진 올리는 중…';
+    const up=await uploadAll(pend.add.map(x=>x.file),'issues');
+    const row={item_id:v('xi'),kind:f.querySelector('[name=xk]:checked').value,parts,qty:Math.max(1,+v('xq')||1),note:v('xn'),who:me,due:v('xd')||null,photos:up};
     r=await sb.from('issues').insert(row);
     what=`${itemOf(row.item_id).name} ${row.kind} ${row.qty}개${parts?' ('+parts+')':''}${row.due?' · '+fmt(row.due)+'까지 수리 요청':''}`;
   }

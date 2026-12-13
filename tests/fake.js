@@ -14,5 +14,5 @@ window.supabase={createClient(){
    return Promise.resolve(out).then(res,rej)}};return p}
  let sess=null;
  return {auth:{getSession:async()=>({data:{session:sess}}),signInWithPassword:async({password})=>password==='pw'?(sess={},{error:null}):{error:{}},signOut:async()=>{sess=null}},
-  from:q,channel(){const c={on(a,b,f){subs.push(f);return c},subscribe(cb){cb('SUBSCRIBED');return c}};return c},removeChannel(){}};
+  from:q,storage:{from(){return {upload:async(path,blob)=>{window.__ph=window.__ph||{};window.__ph[path]=URL.createObjectURL(blob);return {error:null}},getPublicUrl:p=>({data:{publicUrl:(window.__ph&&window.__ph[p])||''}}),remove:async()=>({error:null})}}},channel(){const c={on(a,b,f){subs.push(f);return c},subscribe(cb){cb('SUBSCRIBED');return c}};return c},removeChannel(){}};
 }};
