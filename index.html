@@ -304,6 +304,8 @@ let teamKey='',dev='',isAdmin=false,members=[];
 try{teamKey=localStorage.getItem('hbj-k')||'';dev=localStorage.getItem('hbj-dev')||'';isAdmin=localStorage.getItem('hbj-admin')==='1'}catch(e){}
 if(!dev){const a=new Uint8Array(24);crypto.getRandomValues(a);dev=[...a].map(x=>x.toString(16).padStart(2,'0')).join('');try{localStorage.setItem('hbj-dev',dev)}catch(e){}}
 const setAdmin=v=>{isAdmin=!!v;try{localStorage.setItem('hbj-admin',v?'1':'0')}catch(e){}};
+let myId='';try{myId=localStorage.getItem('hbj-mid')||''}catch(e){}
+const setMyId=v=>{if(v){myId=v;try{localStorage.setItem('hbj-mid',v)}catch(e){}}};
 {const m=location.hash.match(/k=([\w-]+)/);if(m){teamKey=m[1];try{localStorage.setItem('hbj-k',teamKey)}catch(e){};history.replaceState(null,'',location.pathname+location.search)}}
 function loginView(){
   nav.hidden=true;meBtn.hidden=true;live.classList.remove('on');liveT.textContent='들어오기 전';
@@ -329,7 +331,7 @@ async function rejoin(){
     const {data,error}=await sb.rpc('rejoin',{device:dev});
     if(error||!data)return false;
     if(!data.ok){if(data.why==='blocked'){await sb.auth.signOut();blockedView()}return false}
-    setAdmin(data.admin);
+    setAdmin(data.admin);setMyId(data.id);
     const r=await sb.auth.signInWithPassword({email:TEAM,password:data.pw});
     return !r.error;
   }finally{rejoining=false}
@@ -582,9 +584,9 @@ const inviteUrl=c=>location.origin+location.pathname+'#k='+c;
 const adminDlg=()=>{
   const act=members.filter(m=>!m.blocked),blk=members.filter(m=>m.blocked);
   const row=m=>`<li><span><b>${esc(m.name)}</b> <span class="chip">${esc(m.role)}</span>${m.admin?' <span class="chip out">관리자</span>':''}<br><span class="mute">처음 ${fmt(S(new Date(m.created_at)))} · 마지막 ${ago(m.last_seen)}</span></span>
-    ${m.admin?'':`<button class="btn ${m.blocked?'ghost':'danger'} sm" data-block="${m.id}" data-on="${m.blocked?0:1}">${m.blocked?'되돌리기':'내보내기'}</button>`}</li>`;
+    <span class="row" style="gap:6px;justify-content:flex-end">${m.id===myId?'<span class="mute">나</span>':`${m.blocked?'':`<button class="btn ghost sm" data-adm="${m.id}" data-on="${m.admin?0:1}">${m.admin?'관리자 해제':'관리자로'}</button>`}${m.admin?'':`<button class="btn ${m.blocked?'ghost':'danger'} sm" data-block="${m.id}" data-on="${m.blocked?0:1}">${m.blocked?'되돌리기':'내보내기'}</button>`}`}</span></li>`;
   return `<h3>사람 관리</h3>
-  <p class="mute" style="margin:0 0 8px">들어온 사람 ${act.length}명. 내보내면 그 사람 폰은 늦어도 한 시간 안에 막혀요.</p>
+  <p class="mute" style="margin:0 0 8px">들어온 사람 ${act.length}명. 내보내면 그 사람 폰은 늦어도 한 시간 안에 막혀요. 관리자로 지정하면 그 사람도 이 화면을 쓸 수 있어요.</p>
   <ul class="log">${act.map(row).join('')||'<li class="mute">아직 없음</li>'}</ul>
   ${blk.length?`<h3 style="margin:16px 0 4px">내보낸 사람</h3><ul class="log">${blk.map(row).join('')}</ul>`:''}
   <h3 style="margin:18px 0 4px">초대 링크</h3>
@@ -634,6 +636,8 @@ document.addEventListener('click',async e=>{
   if(d.item)return openView(itemDlg(d.item));
   if(d.role){$('lr').value=d.role;document.querySelectorAll('#lrole button').forEach(b=>b.classList.toggle('on',b===t));return}
   if('admin' in d){const m=await sb.from('members').select('*').order('created_at');if(!m.error)members=m.data;return openAdmin()}
+  if(d.adm){t.disabled=true;const {data}=await sb.rpc('set_admin',{device:dev,member:d.adm,on_off:d.on==='1'});const m=members.find(x=>x.id===d.adm);
+    if(data&&data.ok){logIt(`${m.name} ${d.on==='1'?'관리자로 지정':'관리자 해제'}`);const r=await sb.from('members').select('*').order('created_at');if(!r.error)members=r.data;dlgBody.innerHTML=adminDlg()+closeRow}else t.disabled=false;return}
   if(d.block){t.disabled=true;const {data}=await sb.rpc('set_blocked',{device:dev,member:d.block,on_off:d.on==='1'});
     const m=members.find(x=>x.id===d.block);if(data&&data.ok){logIt(`${m.name} ${d.on==='1'?'내보냄':'되돌림'}`);if(d.on==='1')await rejoin();const r=await sb.from('members').select('*').order('created_at');if(!r.error)members=r.data;dlgBody.innerHTML=adminDlg()+closeRow}else t.disabled=false;return}
   if('copyInv' in d){try{await navigator.clipboard.writeText(inviteUrl(invite));$('invmsg').textContent='복사했어요. 카톡에 붙여 넣으면 돼요.'}catch(x){$('invmsg').textContent='복사가 안 돼요. 위 링크를 길게 눌러 복사해 주세요.'}return}
@@ -700,7 +704,7 @@ document.addEventListener('submit',async e=>{
     if(!data.ok){btn.disabled=false;err.textContent=data.why==='blocked'?'관리자가 이 휴대폰의 접속을 막았어요.':'초대 링크가 바뀌었어요. 관리자에게 새 링크를 받아 주세요.';try{localStorage.removeItem('hbj-k')}catch(x){};teamKey='';return}
     const r2=await sb.auth.signInWithPassword({email:TEAM,password:data.pw});btn.disabled=false;
     if(r2.error){err.textContent='연결이 안 됐어요. 잠시 뒤 다시 눌러 주세요.';return}
-    setAdmin(data.admin);me=name;teamKey='';try{localStorage.setItem('hbj-me',name);localStorage.removeItem('hbj-k')}catch(x){}
+    setAdmin(data.admin);setMyId(data.id);me=name;teamKey='';try{localStorage.setItem('hbj-me',name);localStorage.removeItem('hbj-k')}catch(x){}
     view='cal';enter();return;
   }
   if(f.id==='fme'){const n=v('mname');if(n){me=n;meBtn.textContent=n;try{localStorage.setItem('hbj-me',n)}catch(x){}}dlg.close();return}

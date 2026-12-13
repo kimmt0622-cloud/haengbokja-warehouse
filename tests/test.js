@@ -13,7 +13,7 @@ const path=require('path');const OUT=process.env.OUT||'/tmp/t';
  const w=()=>p.waitForTimeout(250), sub=sel=>p.click(sel+' button:not([type=button])');
  console.log('hash after:',await p.evaluate(()=>location.hash));await p.fill('#lname','박도현');await sub('#login');console.log('need role:',await p.textContent('#lerr'));await p.click('[data-role=무대감독]');await sub('#login');await w();console.log('me:',await p.textContent('#meBtn'));
  // 관리자: 사람 관리
- await p.click('#meBtn');await p.click('[data-admin]');await w();console.log('admin:',(await p.textContent('#dlgBody')).replace(/\s+/g,' ').slice(0,120));await p.click('[data-new-inv]');await p.click('[data-new-inv]');await w();console.log('inv:',await p.evaluate(()=>window.__S.invite));await p.click('[data-close]');
+ await p.click('#meBtn');await p.click('[data-admin]');await w();console.log('admin:',(await p.textContent('#dlgBody')).replace(/\s+/g,' ').slice(0,120));await p.click('[data-new-inv]');await p.click('[data-new-inv]');await w();console.log('inv:',await p.evaluate(()=>window.__S.invite));await p.evaluate(()=>window.__db().members.push({id:'mx',dev:'zz',name:'최민호',role:'팀장',admin:false,blocked:false,created_at:new Date().toISOString(),last_seen:new Date().toISOString()}));await p.click('[data-close]');await p.click('#meBtn');await p.click('[data-admin]');await w();await p.click('[data-adm=mx]');await w();console.log('admin set:',await p.evaluate(()=>window.__db().members.find(m=>m.id==='mx').admin));await p.screenshot({path:OUT+'/admin.png'});await p.click('[data-close]');
  // 장비 셋
  await p.click('nav [data-v=items]');
  for(const [nm,c,tot,parts] of [['LED 파 조명','조명','10','본체, 전원선, 클램프'],['무선 마이크','음향','6',''],['덧마루 1×2m','무대','20','']]){

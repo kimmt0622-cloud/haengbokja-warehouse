@@ -14,10 +14,11 @@ window.supabase={createClient(){
    return Promise.resolve(out).then(res,rej)}};return p}
  let sess=null;const S={invite:'pw',admin:'adm',pw:'pw2'};window.__S=S;
  const rpc=async(fn,a)=>{const m=db.members.find(x=>x.dev===a.device);
-  if(fn==='join_team'){if(a.code!==S.invite&&a.code!==S.admin)return {data:{ok:false,why:'code'}};let r=m;if(!r){r={id:'m'+(n++),dev:a.device,name:a.p_name,role:a.p_role,admin:a.code===S.admin,blocked:false,created_at:new Date().toISOString(),last_seen:new Date().toISOString()};db.members.push(r)}if(r.blocked)return {data:{ok:false,why:'blocked'}};return {data:{ok:true,pw:S.pw,admin:r.admin}}}
-  if(fn==='rejoin'){if(!m)return {data:{ok:false,why:'unknown'}};if(m.blocked)return {data:{ok:false,why:'blocked'}};return {data:{ok:true,pw:S.pw,admin:m.admin}}}
+  if(fn==='join_team'){if(a.code!==S.invite&&a.code!==S.admin)return {data:{ok:false,why:'code'}};let r=m;if(!r){r={id:'m'+(n++),dev:a.device,name:a.p_name,role:a.p_role,admin:a.code===S.admin,blocked:false,created_at:new Date().toISOString(),last_seen:new Date().toISOString()};db.members.push(r)}if(r.blocked)return {data:{ok:false,why:'blocked'}};return {data:{ok:true,pw:S.pw,admin:r.admin,id:r.id}}}
+  if(fn==='rejoin'){if(!m)return {data:{ok:false,why:'unknown'}};if(m.blocked)return {data:{ok:false,why:'blocked'}};return {data:{ok:true,pw:S.pw,admin:m.admin,id:m.id}}}
   if(fn==='get_invite')return {data:m&&m.admin?{ok:true,code:S.invite}:{ok:false}};
   if(fn==='new_invite'){if(!(m&&m.admin))return {data:{ok:false}};S.invite='new'+(n++);return {data:{ok:true,code:S.invite}}}
+  if(fn==='set_admin'){if(!(m&&m.admin))return {data:{ok:false}};db.members.find(x=>x.id===a.member).admin=a.on_off;return {data:{ok:true}}}
   if(fn==='set_blocked'){if(!(m&&m.admin))return {data:{ok:false}};db.members.find(x=>x.id===a.member).blocked=a.on_off;if(a.on_off){S.pw='pw'+(n++);sess=null}setTimeout(fire,10);return {data:{ok:true}}}};
  return {auth:{getSession:async()=>({data:{session:sess}}),signInWithPassword:async({password})=>password===S.pw?(sess={},{error:null}):{error:{}},onAuthStateChange(){},signOut:async()=>{sess=null}},
   from:q,rpc,storage:{from(){return {upload:async(path,blob)=>{window.__ph=window.__ph||{};window.__ph[path]=URL.createObjectURL(blob);return {error:null}},getPublicUrl:p=>({data:{publicUrl:(window.__ph&&window.__ph[p])||''}}),remove:async()=>({error:null})}}},channel(){const c={on(a,b,f){subs.push(f);return c},subscribe(cb){cb('SUBSCRIBED');return c}};return c},removeChannel(){}};
