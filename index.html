@@ -166,6 +166,36 @@ li.done .tick>span{text-decoration:line-through;color:var(--mute)}
 .addph input{position:absolute;width:1px;height:1px;opacity:0}
 .big-img{width:100%;max-height:75vh;object-fit:contain;border-radius:12px;background:#000}
 dialog{max-height:90vh}.dlg{max-height:90vh;overflow:auto}
+/* 사진 카드 */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:0 0 10px}
+.seg button{border:0;background:var(--bg);color:var(--ink);font:inherit;font-weight:600;padding:8px 18px;min-height:44px;cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(46%,168px),1fr));gap:10px}
+.pcard{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg);color:inherit;text-align:left;padding:0;cursor:pointer;display:flex;flex-direction:column;font:inherit;width:100%}
+.pimg{aspect-ratio:1/1;width:100%;object-fit:cover;background:var(--soft);display:block}
+.pimg.ph{display:grid;place-items:center;color:var(--mute);font-size:24px;font-weight:700;text-align:center;padding:8px;line-height:1.2}
+.pbody{padding:8px 10px 10px;display:grid;gap:5px}
+.pbody b{font-size:15px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pbody .row{gap:4px}
+.spec{white-space:pre-wrap;background:var(--soft);border-radius:10px;padding:10px 12px;font-size:15px;margin:0 0 12px}
+textarea{width:100%;min-height:96px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+.kitcard{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.kthumbs{display:flex;gap:6px;margin:8px 0 4px;overflow:hidden}.kthumbs .thumb{width:44px;height:44px}
+/* 담기 화면 꾸미기 */
+dialog.wide{width:min(1040px,97vw)}
+.pickwrap{display:grid;gap:12px}
+.outbox{border:2px dashed var(--line);border-radius:14px;padding:10px 12px;background:var(--soft);position:sticky;top:-18px;z-index:2;max-height:40vh;overflow:auto}
+.outbox.over{border-color:var(--red2);background:light-dark(#fbefe9,#2a1a14)}
+.outbox h4{margin:0 0 4px;font-size:16px}
+.prow{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.prow .pn{flex:1;min-width:0;line-height:1.3}.prow .pn b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow.dim{opacity:.45}
+.hd{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;width:36px;height:44px;display:grid;place-items:center;color:var(--mute);font-size:20px;flex:none;border:0;background:none}
+.kit{border:1px solid var(--line);border-radius:12px;padding:6px 10px 4px;margin:0 0 10px;background:var(--bg)}
+.kithd{display:flex;align-items:center;gap:6px}.kithd b{flex:1}
+.addb{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font-size:22px;cursor:pointer;flex:none}
+.dragghost{position:fixed;z-index:1000;pointer-events:none;background:var(--red2);color:#fff;border-radius:10px;padding:8px 12px;font-weight:600;box-shadow:0 8px 24px #0005;transform:translate(-50%,-120%);white-space:nowrap}
+@media(min-width:760px){.pickwrap{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.outbox{order:2;top:0;max-height:none;align-self:start;position:sticky}.store{order:1}}
 </style>
 </head>
 <body>
@@ -211,10 +241,15 @@ let me='';try{me=localStorage.getItem('hbj-me')||''}catch(e){}
 if(!window.supabase){main.innerHTML='<div class="empty">인터넷 연결을 확인하고 다시 열어 주세요.</div>'}
 else{
 const sb=window.supabase.createClient(URL_,KEY,{auth:{persistSession:true,autoRefreshToken:true}});
-let items=[],shows=[],bookings=[],logs=[],issues=[],notes=[],cmts=[],works=[];const openC=new Set();
+let items=[],shows=[],bookings=[],logs=[],issues=[],notes=[],cmts=[],works=[],kits=[],kitItems=[];let itemsMode='item',kitEdit=null,kitsOk=false;const hasSpec=()=>items.some(i=>'model' in i);const openC=new Set();
 let view='cal',showId=null,q='',cat='전체',bl='전체',calM=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);
 const showOf=id=>shows.find(s=>s.id===id)||{name:'(지운 공연)',color:'#888888',sm:'',lead:''};
 const itemOf=id=>items.find(i=>i.id===id)||{name:'(지운 장비)',total:0,cat:'기타'};
+const kitOf=id=>kits.find(k=>k.id===id)||{name:'(지운 세트)',cat:'',memo:''};
+const kitRows=kid=>kitItems.filter(x=>x.kit_id===kid&&items.some(i=>i.id===x.item_id));
+const inKits=(itemId,skipKit)=>kitItems.filter(x=>x.item_id===itemId&&x.kit_id!==skipKit).reduce((a,x)=>a+x.qty,0);
+const looseQty=it=>Math.max(0,it.total-inKits(it.id));
+const phBox=(it,cls='pimg')=>it.photos&&it.photos.length?`<img class="${cls}" src="${esc(photoUrl(it.photos[0]))}" alt="" loading="lazy">`:`<span class="${cls} ph">${esc(it.cat||'')}</span>`;
 const active=b=>b.state!=='반납';
 const openIss=id=>issues.filter(x=>x.item_id===id&&x.status!=='완료');
 const broken=id=>openIss(id).filter(x=>x.kind==='고장').reduce((a,x)=>a+x.qty,0);
@@ -285,6 +320,8 @@ async function load(){
   if(r.some(x=>x.error)){liveT.textContent='다시 연결 중';live.classList.remove('on');if(!load.retry){load.retry=1;if(await rejoin()){load.retry=0;return load()}}return}
   load.retry=0;
   [items,shows,bookings,logs,issues,notes,cmts,works]=r.map(x=>x.data);
+  const k=await Promise.all([sb.from('kits').select('*').order('name'),sb.from('kit_items').select('*')]);
+  kitsOk=!k[0].error;kits=k[0].error?[]:k[0].data;kitItems=k[1].error?[]:k[1].data;
   if(isAdmin){const m=await sb.from('members').select('*').order('created_at');if(!m.error)members=m.data}
   render();
 }
@@ -293,7 +330,7 @@ let chan;
 function subscribe(){
   if(chan)sb.removeChannel(chan);
   chan=sb.channel('all');
-  for(const t of ['items','shows','bookings','logs','issues','notes','issue_comments','works','members'])chan.on('postgres_changes',{event:'*',schema:'public',table:t},reload);
+  for(const t of ['items','shows','bookings','logs','issues','notes','issue_comments','works','members','kits','kit_items'])chan.on('postgres_changes',{event:'*',schema:'public',table:t},reload);
   chan.subscribe(s=>{const on=s==='SUBSCRIBED';live.classList.toggle('on',on);liveT.textContent=on?'실시간':'다시 연결 중'});
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!nav.hidden)load()});
@@ -393,7 +430,8 @@ function showsView(){
 function showPage(s){
   if(!s.id)return `<button class="btn ghost" data-back>‹ 공연 목록</button><p>지워진 공연이에요.</p>`;
   const bs=bookings.filter(b=>b.show_id===s.id);
-  const groups=CATS.concat([...new Set(items.map(i=>i.cat))].filter(c=>!CATS.includes(c))).map(c=>({c,list:bs.filter(b=>itemOf(b.item_id).cat===c)})).filter(g=>g.list.length);
+  const kg=[...new Set(bs.filter(b=>b.kit_id).map(b=>b.kit_id))].map(k=>({c:kitOf(k).name,list:bs.filter(b=>b.kit_id===k)}));
+  const groups=kg.concat(CATS.concat([...new Set(items.map(i=>i.cat))].filter(c=>!CATS.includes(c))).map(c=>({c:kg.length?c+' (세트 밖)':c,list:bs.filter(b=>!b.kit_id&&itemOf(b.item_id).cat===c)}))).filter(g=>g.list.length);
   const ns=notes.filter(n=>n.show_id===s.id),prog=ns.filter(n=>n.kind==='진행').slice(0,5),reqs=ns.filter(n=>n.kind==='요청').sort((a,b)=>a.done-b.done);
   const nRes=bs.filter(b=>b.state==='예약').length,nOut=bs.filter(b=>b.state==='나감').length;
   const {out}=shortList();const mine=out.filter(c=>c.who.some(b=>b.show_id===s.id));
@@ -419,42 +457,86 @@ function showPage(s){
     <ul class="log">${prog.map(n=>`<li><span>${esc(n.body)}<br><span class="mute">${esc(n.who)} · ${ago(n.created_at)}</span></span><button class="x" data-del-note="${n.id}" aria-label="지우기">×</button></li>`).join('')||'<li class="mute">없음</li>'}</ul>
   </section></div>`;
 }
-/* 장비 담기 */
+/* 장비 담기: 창고 칸 → 반출 칸 (끌어다 놓기 또는 +) */
 let pick=null;
+const pkey=(kit,item)=>(kit||'-')+'|'+item;
+const unkey=k=>{const [a,b]=k.split('|');return {kit:a==='-'?null:a,item:b}};
+function overUse(itemId,kitId){return bookings.filter(b=>b.show_id!==pick.show&&active(b)&&b.item_id===itemId&&(b.kit_id||null)===kitId&&D(b.date_from)<=D(pick.to)&&D(pick.from)<=D(b.date_to)).reduce((a,b)=>a+b.qty,0)}
+const lineQ=(kit,item)=>pick.lines[pkey(kit,item)]||0;
+const pickedItem=item=>Object.entries(pick.lines).filter(([k])=>unkey(k).item===item).reduce((a,[,v])=>a+v,0);
+function itemLeft(it){const {peak}=peakUse(it.id,pick.from,pick.to,pick.show);return usable(it)-peak-pickedItem(it.id)}
+function rowLeft(kit,it){const base=kit?(kitItems.find(x=>x.kit_id===kit&&x.item_id===it.id)?.qty||0):looseQty(it);return Math.max(0,Math.min(base-overUse(it.id,kit)-lineQ(kit,it.id),itemLeft(it)))}
+function addLine(kit,item,n){const it=itemOf(item),k=pkey(kit,item),room=rowLeft(kit,it);n=Math.min(n,room);if(n<=0)return 0;pick.lines[k]=(pick.lines[k]||0)+n;return n}
+function dropSrc(src){
+  if(src.startsWith('kit:')){const kid=src.slice(4);let n=0;for(const r of kitRows(kid))n+=addLine(kid,r.item_id,r.qty);pick.msg=n?`${kitOf(kid).name} 담음`:'이 세트는 남은 게 없어요';}
+  else{const {kit,item}=unkey(src.slice(4));const n=addLine(kit,item,rowLeft(kit,itemOf(item)));pick.msg=n?`${itemOf(item).name} ${n}개 담음`:'남은 게 없어요';}
+  redrawPick();
+}
+function redrawPick(){const y=dlgBody.scrollTop;dlgBody.innerHTML=pickDlg();dlgBody.scrollTop=y}
 function pickDlg(){
-  const s=showOf(pick.show),list=items.filter(i=>(pick.cat==='전체'||i.cat===pick.cat)&&(i.name+i.loc).includes(pick.q));
+  const s=showOf(pick.show),match=it=>(pick.cat==='전체'||it.cat===pick.cat)&&(it.name+(it.model||'')+it.loc).includes(pick.q);
   const cats=['전체',...CATS.filter(c=>items.some(i=>i.cat===c)),...[...new Set(items.map(i=>i.cat))].filter(c=>!CATS.includes(c))];
-  const n=Object.values(pick.qty).filter(v=>v>0).length;
+  const ent=Object.entries(pick.lines).filter(([,v])=>v>0),n=ent.length,tot=ent.reduce((a,[,v])=>a+v,0);
+  const og=[...new Set(ent.map(([k])=>unkey(k).kit||''))].sort((a,b)=>(a?0:1)-(b?0:1));
+  const outRow=([k,v])=>{const {item}=unkey(k),it=itemOf(item),over=itemLeft(it)<0;
+    return `<div class="prow"><span class="pn"><b>${esc(it.name)}</b><span class="mute" style="${over?'color:var(--bad)':''}">${over?'수량 모자람':esc(it.cat)}</span></span>
+    <span class="stepper"><button type="button" data-lm="${esc(k)}" data-d="-1" aria-label="빼기">−</button><input inputmode="numeric" data-lv="${esc(k)}" value="${v}" aria-label="${esc(it.name)} 수량"><button type="button" data-lm="${esc(k)}" data-d="1" aria-label="더하기">+</button></span></div>`};
+  const stRow=(kit,it)=>{const left=rowLeft(kit,it),k=pkey(kit,it.id);
+    return `<div class="prow ${left?'':'dim'}" data-label="${esc(it.name)}"><span class="hd" data-drag="row:${esc(k)}" aria-hidden="true">⠿</span>${thumb(it.photos)||'<span class="thumb ph">사진<br>없음</span>'}
+    <span class="pn"><b>${esc(it.name)}</b><span class="mute">${left?`남음 ${left}`:'다 담았거나 다른 공연이 씀'}${it.model?' · '+esc(it.model):''}</span></span>
+    <button type="button" class="addb" data-ladd="${esc(k)}" aria-label="${esc(it.name)} 하나 담기" ${left?'':'disabled'}>+</button></div>`};
+  const kitHtml=kits.filter(k=>kitRows(k.id).some(r=>match(itemOf(r.item_id)))).map(k=>`<div class="kit"><div class="kithd" data-label="${esc(k.name)}"><span class="hd" data-drag="kit:${k.id}" aria-hidden="true">⠿</span><b>${esc(k.name)}</b><button type="button" class="btn ghost sm" data-kadd="${k.id}">통째로 담기</button></div>
+    ${kitRows(k.id).map(r=>itemOf(r.item_id)).filter(match).map(it=>stRow(k.id,it)).join('')}</div>`).join('');
+  const loose=items.filter(it=>match(it)&&looseQty(it)>0);
   return `<h3>${esc(s.name)} · 장비 담기</h3>
   <div class="row"><div style="flex:1 1 140px"><label for="pf">가져가는 날</label><input type="date" id="pf" value="${pick.from}"></div><div style="flex:1 1 140px"><label for="pt">돌려주는 날</label><input type="date" id="pt" value="${pick.to}"></div></div>
-  <div class="chips scroll" style="margin-top:12px">${cats.map(c=>`<button type="button" data-pcat="${esc(c)}" class="${pick.cat===c?'on':''}">${esc(c)}</button>`).join('')}</div>
-  <input id="pq" placeholder="장비 찾기" value="${esc(pick.q)}" style="margin:8px 0">
-  <ul class="log picklist">${list.map(it=>{const v=pick.qty[it.id]||0,{peak}=peakUse(it.id,pick.from,pick.to,pick.show),left=usable(it)-peak;
-    return `<li><span class="iname">${thumb(it.photos)}<span><b>${esc(it.name)}</b><br><span class="mute">${esc(it.bldg)} · 남는 수 <b style="color:${v>left?'var(--bad)':'inherit'}">${Math.max(left,0)}</b>/${it.total}</span></span></span>
-    <span class="stepper"><button type="button" data-pm="${it.id}" data-d="-1" aria-label="빼기">−</button><input inputmode="numeric" data-pv="${it.id}" value="${v}" aria-label="${esc(it.name)} 수량"><button type="button" data-pm="${it.id}" data-d="1" aria-label="더하기">+</button></span></li>`}).join('')||'<li class="mute">장비가 없어요. 장비 칸에서 먼저 넣어 주세요.</li>'}</ul>
+  <div class="pickwrap" style="margin-top:12px">
+  <section class="outbox" id="outbox" aria-label="반출 목록"><h4>반출 목록 <span class="mute">${n}종 ${tot}개</span></h4>
+    ${n?og.map(g=>`<p class="grp">${g?esc(kitOf(g).name):(kits.length?'세트 밖 장비':'장비')}</p>${ent.filter(([k])=>(unkey(k).kit||'')===g).map(outRow).join('')}`).join(''):'<p class="mute" style="margin:4px 0">아래 장비의 ⠿를 잡고 여기로 끌어 놓거나, + 를 눌러 담으세요. 세트는 「통째로 담기」.</p>'}
+    ${pick.msg?`<p class="mute" role="status" style="margin:6px 0 0">${esc(pick.msg)}</p>`:''}
+  </section>
+  <section class="store" aria-label="창고">
+    <div class="chips scroll">${cats.map(c=>`<button type="button" data-pcat="${esc(c)}" class="${pick.cat===c?'on':''}">${esc(c)}</button>`).join('')}</div>
+    <input id="pq" placeholder="장비 찾기" value="${esc(pick.q)}" style="margin:8px 0">
+    ${kitHtml}
+    ${loose.length?`<div class="kit">${kits.length?'<div class="kithd"><b style="padding:10px 0 6px">세트 밖 장비</b></div>':''}${loose.map(it=>stRow(null,it)).join('')}</div>`:''}
+    ${!kitHtml&&!loose.length?'<p class="mute">장비가 없어요. 장비 칸에서 먼저 넣어 주세요.</p>':''}
+  </section></div>
   <p class="err" id="ferr"></p>
-  <div class="row sticky"><button class="btn" data-pick-save>${n}종 담기</button><button type="button" class="btn ghost" data-close>취소</button></div>`;
+  <div class="row sticky"><button class="btn" data-pick-save>${n}종 ${tot}개 담기</button><button type="button" class="btn ghost" data-close>취소</button></div>`;
 }
 function openPick(showId){
-  const s=showOf(showId),qty={};
-  for(const b of bookings.filter(b=>b.show_id===showId&&b.state==='예약'))qty[b.item_id]=(qty[b.item_id]||0)+b.qty;
-  pick={show:showId,from:s.date_from,to:s.date_to,cat:'전체',q:'',qty,orig:{...qty}};
-  openForm(pickDlg());
+  const s=showOf(showId),lines={};
+  for(const b of bookings.filter(b=>b.show_id===showId&&b.state==='예약')){const k=pkey(b.kit_id,b.item_id);lines[k]=(lines[k]||0)+b.qty}
+  pick={show:showId,from:s.date_from,to:s.date_to,cat:'전체',q:'',lines,msg:''};
+  openForm(pickDlg());dlg.classList.add('wide');
 }
 async function savePick(){
-  const s=showOf(pick.show),ops=[],res=bookings.filter(b=>b.show_id===pick.show&&b.state==='예약');let changed=[];
-  for(const [id,v] of Object.entries(pick.qty)){
-    const ex=res.filter(b=>b.item_id===id);
-    if(v>0&&ex.length){if(ex[0].qty!==v||ex[0].date_from!==pick.from||ex[0].date_to!==pick.to){ops.push(sb.from('bookings').update({qty:v,date_from:pick.from,date_to:pick.to,updated_by:me,updated_at:nowISO()}).eq('id',ex[0].id));changed.push(itemOf(id).name+' '+v)}
+  const s=showOf(pick.show),ops=[],res=bookings.filter(b=>b.show_id===pick.show&&b.state==='예약'),changed=[];
+  const keys=new Set([...Object.keys(pick.lines),...res.map(b=>pkey(b.kit_id,b.item_id))]);
+  for(const key of keys){const v=pick.lines[key]||0,{kit,item}=unkey(key),ex=res.filter(b=>pkey(b.kit_id,b.item_id)===key),nm=itemOf(item).name;
+    if(v>0&&ex.length){if(ex[0].qty!==v||ex[0].date_from!==pick.from||ex[0].date_to!==pick.to){ops.push(sb.from('bookings').update({qty:v,date_from:pick.from,date_to:pick.to,updated_by:me,updated_at:nowISO()}).eq('id',ex[0].id));changed.push(nm+' '+v)}
       for(const b of ex.slice(1))ops.push(sb.from('bookings').delete().eq('id',b.id))}
-    else if(v>0){ops.push(sb.from('bookings').insert({show_id:pick.show,item_id:id,qty:v,date_from:pick.from,date_to:pick.to,updated_by:me}));changed.push(itemOf(id).name+' '+v)}
-    else for(const b of ex){ops.push(sb.from('bookings').delete().eq('id',b.id));changed.push(itemOf(id).name+' 뺌')}
+    else if(v>0){const row={show_id:pick.show,item_id:item,qty:v,date_from:pick.from,date_to:pick.to,updated_by:me};if(kit)row.kit_id=kit;ops.push(sb.from('bookings').insert(row));changed.push(nm+' '+v)}
+    else for(const b of ex){ops.push(sb.from('bookings').delete().eq('id',b.id));changed.push(nm+' 뺌')}
   }
   const r=await Promise.all(ops);
   if(r.some(x=>x.error)){$('ferr').textContent='일부를 저장하지 못했어요. 다시 눌러 주세요.';load();return}
   if(changed.length)logIt(`${s.name} 장비 담기: ${changed.slice(0,6).join(', ')}${changed.length>6?' 외 '+(changed.length-6):''}`);
   dlg.close();load();
 }
+/* 끌어다 놓기 (손가락·마우스 모두) */
+let drag=null;
+document.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-drag]');if(!h||!pick)return;e.preventDefault();
+  drag={src:h.dataset.drag,x:e.clientX,y:e.clientY,g:null,label:h.parentElement.dataset.label||''};try{h.setPointerCapture(e.pointerId)}catch(x){}});
+document.addEventListener('pointermove',e=>{if(!drag)return;
+  if(!drag.g){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;drag.g=document.createElement('div');drag.g.className='dragghost';drag.g.textContent=drag.label;dlg.appendChild(drag.g)}
+  drag.g.style.left=e.clientX+'px';drag.g.style.top=e.clientY+'px';
+  const ob=$('outbox'),r=ob&&ob.getBoundingClientRect(),on=r&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
+  ob&&ob.classList.toggle('over',!!on);drag.on=on;
+  const br=dlgBody.getBoundingClientRect();if(e.clientY>br.bottom-50)dlgBody.scrollTop+=12;else if(e.clientY<br.top+50&&!on)dlgBody.scrollTop-=12;});
+const endDrag=e=>{if(!drag)return;const d=drag;drag=null;if(d.g)d.g.remove();$('outbox')?.classList.remove('over');if(d.g&&d.on&&e.type==='pointerup')dropSrc(d.src)};
+document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
 /* 반납 */
 function returnDlg(showId){
   const s=showOf(showId),bs=bookings.filter(b=>b.show_id===showId&&b.state==='나감');
@@ -468,33 +550,52 @@ function returnDlg(showId){
   <p class="err" id="ferr"></p>
   <div class="row"><button class="btn">반납 완료</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`;
 }
-/* 창고 */
+/* 장비 칸: 사진 위주 */
 function itemsView(){
   const cats=['전체',...CATS,...[...new Set(items.map(i=>i.cat))].filter(c=>!CATS.includes(c))];
   const cc=c=>c==='전체'?items.length:items.filter(i=>i.cat===c).length;
-  const list=items.filter(i=>(cat==='전체'||i.cat===cat)&&(bl==='전체'||i.bldg===bl)&&(i.name+i.loc+i.cat).includes(q));
-  const cnt=b=>items.filter(i=>i.bldg===b).length;
-  return `<div class="top"><h2>장비</h2><button class="btn" data-new="item">장비 넣기</button></div>
+  if(!kitsOk)itemsMode='item';
+  const seg=!kitsOk?'':`<div class="seg" role="group" aria-label="보기"><button data-imode="item" class="${itemsMode==='item'?'on':''}">장비 ${items.length}</button><button data-imode="kit" class="${itemsMode==='kit'?'on':''}">세트 ${kits.length}</button></div>`;
+  if(itemsMode==='kit')return `<div class="top"><h2>장비</h2><button class="btn" data-new="kit">세트 만들기</button></div>${seg}
+  <p class="mute" style="margin:0 0 10px">자주 같이 나가는 장비를 세트로 묶어 두면, 장비 담을 때 통째로 담을 수 있어요.</p>
+  <div class="grid">${kits.map(k=>{const rs=kitRows(k.id);return `<button class="card kitcard" data-kit="${k.id}"><h3>${esc(k.name)}</h3><span class="mute">${esc(k.cat)} · ${rs.length}종 ${rs.reduce((a,r)=>a+r.qty,0)}개${k.memo?' · '+esc(k.memo):''}</span>
+    <span class="kthumbs">${rs.slice(0,6).map(r=>thumb(itemOf(r.item_id).photos)).join('')}</span>
+    <span class="mute" style="display:block">${rs.map(r=>esc(itemOf(r.item_id).name)+' '+r.qty).join(', ')||'비어 있어요'}</span></button>`}).join('')||'<div class="empty">아직 세트가 없어요. 세트 만들기를 눌러 주세요.</div>'}</div>`;
+  const list=items.filter(i=>(cat==='전체'||i.cat===cat)&&(bl==='전체'||i.bldg===bl)&&(i.name+(i.model||'')+i.loc+i.cat).includes(q));
+  const hasB=items.some(i=>i.bldg==='B동');
+  return `<div class="top"><h2>장비</h2><button class="btn" data-new="item">장비 넣기</button></div>${seg}
   <div class="catbar" role="group" aria-label="분류">${cats.map(c=>`<button data-catb="${esc(c)}" class="${cat===c?'on':''}">${esc(c)}<span>${cc(c)}</span></button>`).join('')}</div>
-  ${items.length?`<div class="row" style="margin:10px 0 12px"><input id="q" placeholder="장비 이름이나 자리로 찾기" value="${esc(q)}" style="flex:1 1 200px">
-  <select id="blsel" style="flex:0 1 120px" aria-label="창고 동">${['전체','A동','B동'].map(b=>`<option value="${b}" ${bl===b?'selected':''}>${b==='전체'?'A·B동 전체':b+' '+cnt(b)}</option>`).join('')}</select></div>`:''}
-  <div class="list">${list.map(it=>{
-    const n=outNow(it.id),out=bookings.filter(b=>b.item_id===it.id&&b.state==='나감'),iss=openIss(it.id).length;
-    const next=bookings.filter(b=>b.item_id===it.id&&b.state==='예약').sort((a,b)=>D(a.date_from)-D(b.date_from))[0];
-    return `<button class="item" data-item="${it.id}">
-      <span class="iname">${thumb(it.photos)||'<span class="thumb ph">사진<br>없음</span>'}<span><b>${esc(it.name)}</b><br><span class="mute">${esc(it.cat)} · ${esc(it.bldg)}${it.loc?' '+esc(it.loc):''}</span></span></span>
-      <span class="chip ${n?'out':''}">창고 ${it.total-n} / ${it.total}</span>
-      ${iss?`<span class="chip bad" style="grid-column:1/-1;justify-self:start">수리·빠짐 ${iss}건</span>`:''}
-      <span class="meter">${out.map(b=>`<i style="width:${Math.min(100,b.qty/Math.max(it.total,1)*100)}%;background:${col(showOf(b.show_id).color)}"></i>`).join('')}</span>
-      <span class="who">${out.length?out.map(b=>`${esc(showOf(b.show_id).name)} ${b.qty}개 ${fmt(b.date_to)}까지`).join(', '):'모두 창고에 있어요'}${next?` · 다음 ${fmt(next.date_from)} ${esc(showOf(next.show_id).name)}`:''}</span>
-    </button>`}).join('')||`<div class="empty">${items.length?'찾는 장비가 없어요.':'아직 장비가 없어요. 장비 넣기를 눌러 주세요.'}</div>`}</div>`;
+  ${items.length?`<div class="row" style="margin:10px 0 12px"><input id="q" placeholder="장비 이름이나 제품명으로 찾기" value="${esc(q)}" style="flex:1 1 200px">
+  ${hasB?`<select id="blsel" style="flex:0 1 120px" aria-label="창고 동">${['전체','A동','B동'].map(b=>`<option value="${b}" ${bl===b?'selected':''}>${b==='전체'?'A·B동 전체':b}</option>`).join('')}</select>`:''}</div>`:''}
+  <div class="pgrid">${list.map(it=>{
+    const n=outNow(it.id),iss=openIss(it.id).length;
+    return `<button class="pcard" data-item="${it.id}">${phBox(it)}<span class="pbody"><b>${esc(it.name)}</b>
+      <span class="row"><span class="chip ${n?'out':''}">창고 ${it.total-n}/${it.total}</span>${iss?`<span class="chip bad">수리 ${iss}</span>`:''}</span></span></button>`}).join('')||`<div class="empty">${items.length?'찾는 장비가 없어요.':'아직 장비가 없어요. 장비 넣기를 눌러 주세요.'}</div>`}</div>`;
 }
+function kitForm(){
+  const k=kitEdit,list=items.filter(i=>k.cat==='전체'||i.cat===k.cat);
+  return `<form id="fkit"><h3>${k.id?'세트 고치기':'세트 만들기'}</h3>
+  <label for="kname">세트 이름</label><input id="kname" required value="${esc(k.name)}" placeholder="예: 조명 1번 세트">
+  <label for="kmemo">메모</label><input id="kmemo" value="${esc(k.memo)}" placeholder="예: 소극장 공연용">
+  <label>들어갈 장비</label>
+  <div class="chips scroll">${['전체',...CATS].map(c=>`<button type="button" data-kcat="${esc(c)}" class="${k.cat===c?'on':''}">${esc(c)}</button>`).join('')}</div>
+  ${list.map(it=>{const v=k.qty[it.id]||0,max=it.total-inKits(it.id,k.id);return `<div class="prow">${thumb(it.photos)||'<span class="thumb ph">사진<br>없음</span>'}<span class="pn"><b>${esc(it.name)}</b><span class="mute">넣을 수 있는 수 ${Math.max(0,max)}</span></span>
+    <span class="stepper"><button type="button" data-km="${it.id}" data-d="-1" aria-label="빼기">−</button><input inputmode="numeric" data-kv="${it.id}" value="${v}" aria-label="${esc(it.name)} 세트 수량"><button type="button" data-km="${it.id}" data-d="1" aria-label="더하기">+</button></span></div>`}).join('')||'<p class="mute">장비가 없어요.</p>'}
+  <p class="err" id="ferr"></p>
+  <div class="row sticky"><button class="btn">저장</button><button type="button" class="btn ghost" data-close>취소</button>${k.id?`<button type="button" class="btn danger" data-del-kit="${k.id}">세트 지우기</button>`:''}</div></form>`;
+}
+function openKit(id){const k=id?kitOf(id):{name:'',memo:'',cat:CATS[0]};const qty={};if(id)for(const r of kitRows(id))qty[r.item_id]=r.qty;
+  kitEdit={id:id||null,name:k.name,memo:k.memo||'',cat:id?'전체':(k.cat||CATS[0]),qty};openForm(kitForm())}
+const redrawKit=()=>{const y=dlgBody.scrollTop;dlgBody.innerHTML=kitForm();dlgBody.scrollTop=y};
 const itemDlg=id=>()=>{const it=itemOf(id),n=outNow(id),bs=bookings.filter(b=>b.item_id===id&&active(b)),bk=broken(id);
   return `<div class="top"><h3>${esc(it.name)}</h3><button class="btn ghost sm" data-edit-item="${id}">고치기</button></div>
   <p class="mute" style="margin:0 0 12px">${esc(it.cat)} · ${esc(it.bldg)}${it.loc?' '+esc(it.loc):''}${it.memo?' · '+esc(it.memo):''}</p>
   ${it.photos&&it.photos.length?`<div class="gallery">${it.photos.map(p=>`<img src="${esc(photoUrl(p))}" alt="${esc(it.name)} 사진" data-zoom="${esc(p)}">`).join('')}</div>`:`<p class="mute">사진이 없어요. 고치기에서 넣을 수 있어요.</p>`}
   <div class="row" style="gap:24px;margin-bottom:12px"><div><div class="big">${it.total-n-bk}</div><span class="mute">바로 쓸 수 있음</span></div><div><div class="big">${n}</div><span class="mute">밖에 나감</span></div>${bk?`<div><div class="big" style="color:var(--bad)">${bk}</div><span class="mute">고장</span></div>`:''}</div>
+  ${it.model?`<p style="margin:0 0 6px"><span class="mute">제품명</span> <b>${esc(it.model)}</b></p>`:''}
+  ${it.spec?`<p class="mute" style="margin:0 0 4px">스펙</p><p class="spec">${esc(it.spec)}</p>`:''}
   ${it.parts?`<p style="margin:0 0 10px"><span class="mute">구성 품목</span> ${esc(it.parts)}</p>`:''}
+  ${kitItems.some(x=>x.item_id===id)?`<p style="margin:0 0 10px"><span class="mute">들어 있는 세트</span> ${kitItems.filter(x=>x.item_id===id).map(x=>esc(kitOf(x.kit_id).name)+' '+x.qty+'개').join(', ')}${looseQty(it)?` · 세트 밖 ${looseQty(it)}개`:''}</p>`:''}
   <button class="btn ghost" data-new-iss="${id}">고장·빠진 품목 알리기</button>
   ${openIss(id).length?`<h3 style="margin:14px 0 4px">수리·빠짐</h3><ul class="log">${openIss(id).map(issueLi).join('')}</ul>`:''}
   <h3 style="margin:14px 0 4px">쓰는 공연</h3><ul class="log">${bs.map(b=>`<li><button class="link" data-open-show="${b.show_id}">${esc(showOf(b.show_id).name)} ${b.qty}개</button><span class="mute nowrap">${fmt(b.date_from)}~${fmt(b.date_to)} <span class="chip ${b.state==='나감'?'out':''}">${b.state}</span></span></li>`).join('')||'<li>없음</li>'}</ul>`};
@@ -503,11 +604,13 @@ function itemForm(it={}){
   return `<form id="fit" data-id="${it.id||''}"><h3>${it.id?'장비 고치기':'장비 넣기'}</h3>
   <label>사진</label>${(pend={keep:[...(it.photos||[])],add:[]},photoEdit())}
   <label for="iname">장비 이름</label><input id="iname" required value="${esc(it.name)}" placeholder="예: LED 파 조명">
+  ${hasSpec()?`<label for="imodel">제품명 (제조사·모델)</label><input id="imodel" value="${esc(it.model)}" placeholder="예: 베링거 X32 프로듀서">`:''}
   <div class="row"><div style="flex:1 1 130px"><label for="icat">분류</label><select id="icat">${[...new Set([...CATS,...items.map(i=>i.cat)])].map(x=>`<option ${x===c?'selected':''}>${esc(x)}</option>`).join('')}</select></div>
   <div style="flex:0 1 100px"><label for="ibl">창고</label><select id="ibl">${['A동','B동'].map(x=>`<option ${x===(it.bldg||BLDG[c]||'A동')?'selected':''}>${x}</option>`).join('')}</select></div>
   <div style="flex:0 1 100px"><label for="itot">전체 수량</label><input id="itot" type="number" min="0" inputmode="numeric" value="${it.total??1}"></div></div>
   <label for="iloc">자리</label><input id="iloc" value="${esc(it.loc)}" placeholder="예: 2번 선반">
   <label for="iparts">구성 품목</label><input id="iparts" value="${esc(it.parts)}" placeholder="쉼표로 나눠 적기. 예: 본체, 전원선, 클램프, 안전줄">
+  ${hasSpec()?`<label for="ispec">스펙</label><textarea id="ispec" placeholder="한 줄에 하나씩. 예: 출력 200W">${esc(it.spec)}</textarea>`:''}
   <label for="imemo">메모</label><input id="imemo" value="${esc(it.memo)}">
   <p class="err" id="ferr"></p>
   <div class="row" style="margin-top:12px"><button class="btn">저장</button><button type="button" class="btn ghost" data-close>취소</button>${it.id?`<button type="button" class="btn danger" data-del-item="${it.id}">지우기</button>`:''}</div></form>`;
@@ -607,8 +710,8 @@ function render(){
 }
 const closeRow=`<div class="row" style="margin-top:14px"><button class="btn ghost" data-close>닫기</button></div>`;
 let lastDlg=null,zoomBack=null;
-function openView(fn){lastDlg=fn;dlg.dataset.kind='view';dlgBody.innerHTML=fn()+closeRow;if(!dlg.open)dlg.showModal()}
-function openForm(html){lastDlg=null;dlg.dataset.kind=html.includes('data-pick-save')?'pick':'form';dlgBody.innerHTML=html;if(!dlg.open)dlg.showModal()}
+function openView(fn){lastDlg=fn;dlg.classList.remove('wide');dlg.dataset.kind='view';dlgBody.innerHTML=fn()+closeRow;if(!dlg.open)dlg.showModal()}
+function openForm(html){lastDlg=null;dlg.classList.remove('wide');dlg.dataset.kind=html.includes('data-pick-save')?'pick':'form';dlgBody.innerHTML=html;if(!dlg.open)dlg.showModal()}
 function go(v,id){view=v;showId=id||null;if(dlg.open)dlg.close();render();window.scrollTo(0,0)}
 function confirmBox(msg,yes){
   openForm(`<h3>정말 지울까요?</h3><p>${msg}</p><div class="row"><button class="btn danger" id="cyes">지우기</button><button class="btn ghost" data-close>취소</button></div>`);
@@ -619,7 +722,7 @@ const fail=()=>{const p=$('ferr');if(p)p.textContent='저장하지 못했어요.
 /* 누르기 */
 nav.addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)});
 meBtn.onclick=()=>openForm(meForm());
-dlg.addEventListener('close',()=>{lastDlg=null;pick=null;dlg.dataset.kind=''});
+dlg.addEventListener('close',()=>{lastDlg=null;pick=null;kitEdit=null;dlg.dataset.kind='';dlg.classList.remove('wide')});
 document.addEventListener('click',async e=>{
   const z=e.target.closest('img[data-zoom]');if(z){const back=dlg.open?dlgBody.innerHTML:null,kind=dlg.dataset.kind,ld=lastDlg;
     openForm(`<img class="big-img" src="${esc(photoUrl(z.dataset.zoom))}" alt=""><div class="row" style="margin-top:12px"><button class="btn ghost" ${back!==null?'data-unzoom':'data-close'}>${back!==null?'‹ 돌아가기':'닫기'}</button></div>`);
@@ -652,8 +755,16 @@ document.addEventListener('click',async e=>{
   if(d.editShow)return openForm(showForm(showOf(d.editShow)));
   if(d.editB)return openForm(bookingForm(bookings.find(b=>b.id===d.editB)));
   if(d.pick)return openPick(d.pick);
-  if(d.pcat){pick.cat=d.pcat;dlgBody.innerHTML=pickDlg();return}
-  if(d.pm){pick.qty[d.pm]=Math.max(0,(pick.qty[d.pm]||0)+(+d.d));const y=dlgBody.scrollTop;dlgBody.innerHTML=pickDlg();dlgBody.scrollTop=y;return}
+  if(d.pcat){pick.cat=d.pcat;pick.msg='';redrawPick();return}
+  if(d.ladd){const {kit,item}=unkey(d.ladd);pick.msg=addLine(kit,item,1)?`${itemOf(item).name} 1개 담음`:'남은 게 없어요';redrawPick();return}
+  if(d.kadd){dropSrc('kit:'+d.kadd);return}
+  if(d.lm){const {kit,item}=unkey(d.lm);if(+d.d>0)addLine(kit,item,1);else{pick.lines[d.lm]=Math.max(0,(pick.lines[d.lm]||0)-1);if(!pick.lines[d.lm])delete pick.lines[d.lm]}pick.msg='';redrawPick();return}
+  if(d.imode){itemsMode=d.imode;render();return}
+  if(d.new==='kit')return openKit();
+  if(d.kit)return openKit(d.kit);
+  if(d.kcat){kitEdit.cat=d.kcat;redrawKit();return}
+  if(d.km){const it=itemOf(d.km),max=Math.max(0,it.total-inKits(it.id,kitEdit.id));kitEdit.qty[d.km]=Math.min(max,Math.max(0,(kitEdit.qty[d.km]||0)+(+d.d)));redrawKit();return}
+  if(d.delKit){const k=kitOf(d.delKit);return confirmBox(`${esc(k.name)} 세트를 지워요. 장비와 예약은 그대로 남아요.`,async()=>{await sb.from('kits').delete().eq('id',k.id);logIt(`세트 지움: ${k.name}`)})}
   if('pickSave' in d){t.disabled=true;await savePick();return}
   if(d.return)return openForm(returnDlg(d.return));
   if(d.col){$('scolor').value=d.col;document.querySelectorAll('#scol button').forEach(b=>b.style.borderColor=b.dataset.col===d.col?'var(--ink)':'transparent');return}
@@ -682,12 +793,15 @@ document.addEventListener('change',async e=>{
   if(t.id==='xi'){dlgBody.innerHTML=issueForm(t.value,$('fis').dataset.kind)}
   if(t.name==='xk'){const keep=$('xi')?.value;dlgBody.innerHTML=issueForm(keep,t.value)}
   if(t.id==='icat'){const b=$('ibl');if(b&&!$('fit').dataset.id)b.value=BLDG[t.value]||'A동'}
-  if(t.id==='pf'||t.id==='pt'){pick[t.id==='pf'?'from':'to']=t.value;if(D(pick.to)>=D(pick.from))dlgBody.innerHTML=pickDlg()}
-  if(t.dataset.pv){pick.qty[t.dataset.pv]=Math.max(0,parseInt(t.value)||0);dlgBody.innerHTML=pickDlg()}
+  if(t.id==='pf'||t.id==='pt'){pick[t.id==='pf'?'from':'to']=t.value;if(D(pick.to)>=D(pick.from))redrawPick()}
+  if(t.dataset.lv){const k=t.dataset.lv,{kit,item}=unkey(k),want=Math.max(0,parseInt(t.value)||0);delete pick.lines[k];if(want)addLine(kit,item,want);if(lineQ(kit,item)<want)pick.msg='남은 수만큼만 담았어요';redrawPick()}
+  if(t.dataset.kv){const it=itemOf(t.dataset.kv),max=Math.max(0,it.total-inKits(it.id,kitEdit.id));kitEdit.qty[it.id]=Math.min(max,Math.max(0,parseInt(t.value)||0));redrawKit()}
 });
 document.addEventListener('input',e=>{
   const id=e.target.id;
   if(id==='q'){q=e.target.value;const p=e.target.selectionStart;main.innerHTML=itemsView();const n=$('q');n.focus();n.setSelectionRange(p,p)}
+  if(id==='kname'&&kitEdit)kitEdit.name=e.target.value;
+  if(id==='kmemo'&&kitEdit)kitEdit.memo=e.target.value;
   if(id==='pq'){pick.q=e.target.value;const p=e.target.selectionStart;dlgBody.innerHTML=pickDlg();const n=$('pq');n.focus();n.setSelectionRange(p,p)}
 });
 document.addEventListener('submit',async e=>{
@@ -719,6 +833,20 @@ document.addEventListener('submit',async e=>{
     const {error}=await sb.from('notes').insert({show_id:showId,kind:f.dataset.kind,body,who:me});btn.disabled=false;
     if(!error){inp.value='';inp.blur();logIt(`${showOf(showId).name} ${f.dataset.kind==='요청'?'요청':'진행'}: ${body}`);load()}return;
   }
+  if(f.id==='fkit'){
+    const k=kitEdit,name=v('kname');if(!name){$('ferr').textContent='세트 이름을 넣어 주세요.';return}
+    const rows=Object.entries(k.qty).filter(([,q])=>q>0);btn.disabled=true;
+    const cats=[...new Set(rows.map(([id])=>itemOf(id).cat))];
+    const head={name,memo:v('kmemo'),cat:cats.length===1?cats[0]:(cats.length?'섞임':'')};
+    let kid=k.id,r1=kid?await sb.from('kits').update(head).eq('id',kid):await sb.from('kits').insert(head).select();
+    if(!r1.error&&!kid)kid=r1.data&&r1.data[0]&&r1.data[0].id;
+    if(r1.error||!kid){btn.disabled=false;return fail()}
+    const old=kitItems.filter(x=>x.kit_id===kid),ops=[];
+    for(const o of old){const q=k.qty[o.item_id]||0;if(!q)ops.push(sb.from('kit_items').delete().eq('id',o.id));else if(q!==o.qty)ops.push(sb.from('kit_items').update({qty:q}).eq('id',o.id))}
+    for(const [id,q] of rows)if(!old.some(o=>o.item_id===id))ops.push(sb.from('kit_items').insert({kit_id:kid,item_id:id,qty:q}));
+    const rs=await Promise.all(ops);btn.disabled=false;if(rs.some(x=>x.error))return fail();
+    logIt(`세트 ${k.id?'고침':'만듦'}: ${name} (${rows.length}종)`);dlg.close();load();return;
+  }
   btn.disabled=true;let r,what;
   if(f.id==='fret'){
     const s=showOf(f.dataset.show),ids=[...f.querySelectorAll('[name=rb]:checked')].map(x=>x.value),ops=[],probs=[];
@@ -738,7 +866,7 @@ document.addEventListener('submit',async e=>{
   if(f.id==='fit'){
     if(pend.add.length)btn.textContent='사진 올리는 중…';
     const up=await uploadAll(pend.add.map(x=>x.file),'items');
-    const row={name:v('iname'),cat:v('icat')||'기타',bldg:v('ibl')||'A동',total:Math.max(0,+v('itot')||0),loc:v('iloc'),memo:v('imemo'),parts:v('iparts'),photos:[...pend.keep,...up]};
+    const row={name:v('iname'),cat:v('icat')||'기타',bldg:v('ibl')||'A동',total:Math.max(0,+v('itot')||0),loc:v('iloc'),memo:v('imemo'),parts:v('iparts'),photos:[...pend.keep,...up]};if(hasSpec()){row.model=v('imodel');row.spec=(f.querySelector('#ispec')?.value||'').trim()}
     if(up.length<pend.add.length){btn.textContent='저장';btn.disabled=false;$('ferr').textContent='사진 일부를 올리지 못했어요. 다시 눌러 주세요.';pend.add=pend.add.slice(up.length);pend.keep=row.photos;drawPh();return}
     const old=f.dataset.id?itemOf(f.dataset.id).photos||[]:[],gone=old.filter(p=>!row.photos.includes(p)&&!/^equip\//.test(p));
     r=f.dataset.id?await sb.from('items').update(row).eq('id',f.dataset.id):await sb.from('items').insert(row);
