@@ -16,9 +16,9 @@ const path=require('path');const OUT=process.env.OUT||'/tmp/t';
  await p.click('#meBtn');await p.click('[data-admin]');await w();console.log('admin:',(await p.textContent('#dlgBody')).replace(/\s+/g,' ').slice(0,120));await p.click('[data-new-inv]');await p.click('[data-new-inv]');await w();console.log('inv:',await p.evaluate(()=>window.__S.invite));await p.evaluate(()=>window.__db().members.push({id:'mx',dev:'zz',name:'최민호',role:'팀장',admin:false,blocked:false,created_at:new Date().toISOString(),last_seen:new Date().toISOString()}));await p.click('[data-close]');await p.click('#meBtn');await p.click('[data-admin]');await w();await p.click('[data-adm=mx]');await w();console.log('admin set:',await p.evaluate(()=>window.__db().members.find(m=>m.id==='mx').admin));await p.screenshot({path:OUT+'/admin.png'});await p.click('[data-close]');
  // 장비 셋
  await p.click('nav [data-v=items]');
- for(const [nm,c,tot,parts] of [['LED 파 조명','조명','10','본체, 전원선, 클램프'],['무선 마이크','음향','6',''],['덧마루 1×2m','무대','20','']]){
+ for(const [nm,c,tot,parts] of [['LED 파 조명','조명','10','본체, 전원선, 클램프'],['무선 마이크','음향','6',''],['XLR 케이블 10M','음향','20','']]){
   await p.click('[data-new=item]');await p.fill('#iname',nm);await p.selectOption('#icat',c);await p.fill('#itot',tot);if(parts)await p.fill('#iparts',parts);await sub('#fit');await w();}
- console.log('cats:',(await p.textContent('.catbar')).replace(/\s+/g,' '));await p.click('[data-catb=무대]');console.log('무대 list:',await p.locator('.item').count());await p.click('[data-catb=전체]');await p.screenshot({path:OUT+'/items.png'});
+ console.log('cats:',(await p.textContent('.catbar')).replace(/\s+/g,' '));await p.click('[data-catb=음향]');console.log('음향 list:',await p.locator('.item').count());await p.click('[data-catb=전체]');await p.screenshot({path:OUT+'/items.png'});
  // 사진
  await p.click('.item >> nth=0');await p.click('[data-edit-item]');await p.setInputFiles('#phin',[path.join(__dirname,'sample.png')]);await w();await sub('#fit');await p.waitForTimeout(800);
  console.log('photos:',JSON.stringify(await p.evaluate(()=>window.__db().items.map(i=>(i.photos||[]).length))));
@@ -29,7 +29,7 @@ const path=require('path');const OUT=process.env.OUT||'/tmp/t';
  await p.click('nav [data-v=shows]');await p.click('[data-work=오즈]');console.log('work prefill:',await p.inputValue('#sname'));await sub('#fsh');await w();await p.click('[data-back]');await p.screenshot({path:OUT+'/shows.png',fullPage:true});await p.click('[data-open-show] >> text=달빛 우체국');
  // 지금 달빛 우체국 화면. 장비 담기
  await p.click('[data-pick]');for(let i=0;i<6;i++)await p.click('[data-pm]:has-text("+") >> nth=0');
- await p.click('[data-pcat=무대]');await p.fill('[data-pv]','12');await p.locator('[data-pv]').dispatchEvent('change');await w();
+ await p.click('[data-pcat=음향]');await p.fill('[aria-label="XLR 케이블 10M 수량"]','12');await p.locator('[aria-label="XLR 케이블 10M 수량"]').dispatchEvent('change');await w();
  await p.screenshot({path:OUT+'/pick.png'});
  await p.click('[data-pick-save]');await w();
  // 봄날의 정원에도 LED 6
