@@ -577,33 +577,38 @@ async function downloadXL(btn){
 }
 /* 장비 칸: 사진 위주 */
 function itemsView(){
-  const gear=items.filter(i=>!isMisc(i.cat)),misc=items.filter(i=>isMisc(i.cat));
-  const cats=['전체',...CATS,...[...new Set(gear.map(i=>i.cat))].filter(c=>!CATS.includes(c))];
-  const cc=c=>c==='전체'?gear.length:gear.filter(i=>i.cat===c).length;
-  if(!kitsOk&&itemsMode==='kit')itemsMode='item';
-  const seg=`<div class="seg" role="group" aria-label="보기"><button data-imode="item" class="${itemsMode==='item'?'on':''}">장비 ${gear.length}</button>${kitsOk?`<button data-imode="kit" class="${itemsMode==='kit'?'on':''}">세트 ${kits.length}</button>`:''}<button data-imode="misc" class="${itemsMode==='misc'?'on':''}">부자재 ${misc.length}</button></div>`;
-  if(itemsMode==='misc'){const ml=misc.filter(i=>(mcat==='전체'||i.cat===mcat)&&(i.name+(i.model||'')+i.loc+i.memo).includes(q));
-    const mc=['전체',...MISCS,...[...new Set(misc.map(i=>i.cat))].filter(c=>!MISCS.includes(c))];
-    return `<div class="top"><h2>장비</h2><div class="row" style="gap:6px"><button class="btn ghost" data-xlsx>엑셀로 받기</button><button class="btn" data-new="misc">부자재 넣기</button></div></div>${seg}
-    <p class="mute" style="margin:0 0 10px">선, 반도어, 안전고리, 멀티탭처럼 수량으로만 세는 것들이에요. 장비 담을 때도 같이 담을 수 있어요.</p>
-    <div class="catbar" role="group" aria-label="부자재 분류" style="margin-bottom:10px">${mc.map(c=>`<button data-mcat="${esc(c)}" class="${mcat===c?'on':''}">${esc(c==='전체'?'전체':c.replace(' 부자재',''))}<span>${c==='전체'?misc.length:misc.filter(i=>i.cat===c).length}</span></button>`).join('')}</div>
-    ${misc.length?`<input id="q" placeholder="이름으로 찾기" value="${esc(q)}" style="margin:0 0 10px">`:''}
-    <div class="card" style="padding:4px 12px">${ml.map(it=>{const n=outNow(it.id);return `<button class="prow link" style="width:100%;text-decoration:none" data-item="${it.id}"><span class="pn"><b>${esc(it.name)}</b><span class="mute">${it.loc?esc(it.loc):''}${it.memo?(it.loc?' · ':'')+esc(it.memo):''}</span></span><span class="chip ${n?'out':''}">창고 ${it.total-n}/${it.total}</span></button>`}).join('')||`<p class="mute">${misc.length?'찾는 게 없어요.':'아직 부자재가 없어요.'}</p>`}</div>`}
+  const gear=items.filter(i=>!isMisc(i.cat)),misc=items.filter(i=>isMisc(i.cat)),MB='부자재';
+  const cats=['전체',...CATS,...[...new Set(gear.map(i=>i.cat))].filter(c=>!CATS.includes(c)),MB];
+  const cc=c=>c==='전체'?items.length:c===MB?misc.length:gear.filter(i=>i.cat===c).length;
+  if(!kitsOk||itemsMode==='misc')itemsMode=itemsMode==='kit'&&kitsOk?'kit':'item';
+  const seg=kitsOk?`<div class="seg" role="group" aria-label="보기"><button data-imode="item" class="${itemsMode==='item'?'on':''}">장비 ${items.length}</button><button data-imode="kit" class="${itemsMode==='kit'?'on':''}">세트 ${kits.length}</button></div>`:'';
   if(itemsMode==='kit')return `<div class="top"><h2>장비</h2><button class="btn" data-new="kit">세트 만들기</button></div>${seg}
   <p class="mute" style="margin:0 0 10px">자주 같이 나가는 장비를 세트로 묶어 두면, 장비 담을 때 통째로 담을 수 있어요.</p>
   <div class="grid">${kits.map(k=>{const rs=kitRows(k.id);return `<button class="card kitcard" data-kit="${k.id}"><h3>${esc(k.name)}</h3><span class="mute">${esc(k.cat)} · ${rs.length}종 ${rs.reduce((a,r)=>a+r.qty,0)}개${k.memo?' · '+esc(k.memo):''}</span>
     <span class="kthumbs">${rs.slice(0,6).map(r=>thumb(itemOf(r.item_id).photos)).join('')}</span>
     <span class="mute" style="display:block">${rs.map(r=>esc(itemOf(r.item_id).name)+' '+r.qty).join(', ')||'비어 있어요'}</span></button>`}).join('')||'<div class="empty">아직 세트가 없어요. 세트 만들기를 눌러 주세요.</div>'}</div>`;
-  const list=gear.filter(i=>(cat==='전체'||i.cat===cat)&&(bl==='전체'||i.bldg===bl)&&(i.name+(i.model||'')+i.loc+i.cat).includes(q));
-  const hasB=items.some(i=>i.bldg==='B동');
-  return `<div class="top"><h2>장비</h2><div class="row" style="gap:6px"><button class="btn ghost" data-xlsx>엑셀로 받기</button><button class="btn" data-new="item">장비 넣기</button></div></div>${seg}
-  <div class="catbar" role="group" aria-label="분류">${cats.map(c=>`<button data-catb="${esc(c)}" class="${cat===c?'on':''}">${esc(c)}<span>${cc(c)}</span></button>`).join('')}</div>
-  ${items.length?`<div class="row" style="margin:10px 0 12px"><input id="q" placeholder="장비 이름이나 제품명으로 찾기" value="${esc(q)}" style="flex:1 1 200px">
-  ${hasB?`<select id="blsel" style="flex:0 1 120px" aria-label="창고 동">${['전체','A동','B동'].map(b=>`<option value="${b}" ${bl===b?'selected':''}>${b==='전체'?'A·B동 전체':b}</option>`).join('')}</select>`:''}</div>`:''}
-  <div class="pgrid">${list.map(it=>{
-    const n=outNow(it.id),iss=openIss(it.id).length;
+  const hit=i=>(bl==='전체'||i.bldg===bl)&&(i.name+(i.model||'')+i.loc+i.cat+(i.memo||'')).includes(q);
+  const card=it=>{const n=outNow(it.id),iss=openIss(it.id).length;
     return `<button class="pcard" data-item="${it.id}">${phBox(it)}<span class="pbody"><b>${esc(it.name)}</b>${it.effect?`<span class="peff">${esc(it.effect)}</span>`:''}
-      <span class="row"><span class="chip ${n?'out':''}">창고 ${it.total-n}/${it.total}</span>${iss?`<span class="chip bad">수리 ${iss}</span>`:''}</span></span></button>`}).join('')||`<div class="empty">${items.length?'찾는 장비가 없어요.':'아직 장비가 없어요. 장비 넣기를 눌러 주세요.'}</div>`}</div>`;
+      <span class="row"><span class="chip ${n?'out':''}">창고 ${it.total-n}/${it.total}</span>${iss?`<span class="chip bad">수리 ${iss}</span>`:''}</span></span></button>`};
+  const row=it=>{const n=outNow(it.id);return `<button class="prow link" style="width:100%;text-decoration:none" data-item="${it.id}">${thumb(it.photos)}<span class="pn"><b>${esc(it.name)}</b><span class="mute">${esc(it.cat.replace(' 부자재',''))}${it.loc?' · '+esc(it.loc):''}</span></span><span class="chip ${n?'out':''}">창고 ${it.total-n}/${it.total}</span></button>`};
+  const hasB=items.some(i=>i.bldg==='B동');
+  const head=`<div class="top"><h2>장비</h2><div class="row" style="gap:6px"><button class="btn ghost" data-xlsx>엑셀로 받기</button><button class="btn" data-new="${cat===MB?'misc':'item'}">${cat===MB?'부자재 넣기':'장비 넣기'}</button></div></div>${seg}
+  <div class="catbar" role="group" aria-label="분류">${cats.map(c=>`<button data-catb="${esc(c)}" class="${cat===c?'on':''}">${esc(c)}<span>${cc(c)}</span></button>`).join('')}</div>`;
+  const search=items.length?`<div class="row" style="margin:10px 0 12px"><input id="q" placeholder="${cat===MB?'부자재 이름으로 찾기':'장비 이름이나 제품명으로 찾기'}" value="${esc(q)}" style="flex:1 1 200px">
+  ${hasB?`<select id="blsel" style="flex:0 1 120px" aria-label="창고 동">${['전체','A동','B동'].map(b=>`<option value="${b}" ${bl===b?'selected':''}>${b==='전체'?'A·B동 전체':b}</option>`).join('')}</select>`:''}</div>`:'';
+  if(cat===MB){
+    const mc=['전체',...MISCS,...[...new Set(misc.map(i=>i.cat))].filter(c=>!MISCS.includes(c))];
+    const ml=misc.filter(i=>(mcat==='전체'||i.cat===mcat)&&hit(i));
+    return `${head}
+    <div class="chips" role="group" aria-label="부자재 분류" style="margin-top:10px">${mc.map(c=>`<button data-mcat="${esc(c)}" class="${mcat===c?'on':''}">${esc(c==='전체'?'전체':c.replace(' 부자재',''))} <span class="mute">${c==='전체'?misc.length:misc.filter(i=>i.cat===c).length}</span></button>`).join('')}</div>
+    ${search}
+    <div class="card" style="padding:4px 12px">${ml.map(row).join('')||`<p class="mute">${misc.length?'찾는 게 없어요.':'아직 부자재가 없어요.'}</p>`}</div>`;
+  }
+  const list=gear.filter(i=>(cat==='전체'||i.cat===cat)&&hit(i)),ml=cat==='전체'?misc.filter(hit):[];
+  return `${head}${search}
+  <div class="pgrid">${list.map(card).join('')||(ml.length?'':`<div class="empty">${items.length?'찾는 장비가 없어요.':'아직 장비가 없어요. 장비 넣기를 눌러 주세요.'}</div>`)}</div>
+  ${ml.length?`<h3 style="margin:18px 0 8px">부자재 <span class="mute">${ml.length}</span></h3><div class="card" style="padding:4px 12px">${ml.map(row).join('')}</div>`:''}`;
 }
 function kitForm(){
   const k=kitEdit,list=items.filter(i=>k.cat==='전체'||i.cat===k.cat);
