@@ -19,6 +19,10 @@ const path=require('path');const OUT=process.env.OUT||'/tmp/t';
  for(const [nm,c,tot,parts] of [['LED 파 조명','조명','10','본체, 전원선, 클램프'],['무선 마이크','음향','6',''],['XLR 케이블 10M','음향','20','']]){
   await p.click('[data-new=item]');await p.fill('#iname',nm);await p.selectOption('#icat',c);await p.fill('#itot',tot);if(c==='음향'&&nm==='무선 마이크'){await p.fill('#imodel','젠하이저 EW-D');await p.fill('#ispec','주파수 대역 A\n배터리 AA 2개')}if(parts)await p.fill('#iparts',parts);await sub('#fit');await w();}
  console.log('spec:',await p.evaluate(()=>JSON.stringify(window.__db().items.map(i=>i.model+'/'+i.spec))));console.log('cats:',(await p.textContent('.catbar')).replace(/\s+/g,' '));await p.click('[data-catb=음향]');console.log('음향 list:',await p.locator('[data-item]').count());await p.click('[data-catb=전체]');await p.screenshot({path:OUT+'/items.png'});
+ // 부자재
+ await p.click('[data-imode=misc]');await p.click('[data-new=misc]');await p.fill('#iname','DMX 케이블 3M');await p.fill('#itot','20');await sub('#fit');await w();
+ await p.click('[data-mcat="조명 부자재"]');console.log('misc:',(await p.textContent('main')).replace(/\s+/g,' ').slice(-90));await p.screenshot({path:OUT+'/misc.png',fullPage:true});
+ await p.click('[data-mcat="전체"]');await p.click('[data-imode=item]');console.log('gear count:',await p.locator('[data-item]').count());
  // 사진
  await p.click('[data-item] >> nth=0');await p.click('[data-edit-item]');await p.setInputFiles('#phin',[path.join(__dirname,'sample.png')]);await w();await sub('#fit');await p.waitForTimeout(800);
  console.log('photos:',JSON.stringify(await p.evaluate(()=>window.__db().items.map(i=>(i.photos||[]).length))));
