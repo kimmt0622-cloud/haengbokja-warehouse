@@ -177,6 +177,8 @@ dialog{max-height:90vh}.dlg{max-height:90vh;overflow:auto}
 .pbody{padding:8px 10px 10px;display:grid;gap:5px}
 .pbody b{font-size:15px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pbody .row{gap:4px}
+.effect{margin:0 0 12px;padding:10px 12px;border-left:4px solid var(--red2);background:var(--soft);border-radius:0 10px 10px 0;font-size:15px;white-space:pre-wrap}
+.peff{font-size:13px;color:var(--mute);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .spec{white-space:pre-wrap;background:var(--soft);border-radius:10px;padding:10px 12px;font-size:15px;margin:0 0 12px}
 textarea{width:100%;min-height:96px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
 .kitcard{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
@@ -556,7 +558,7 @@ function returnDlg(showId){
 let XL=null;
 const loadXL=()=>XL?Promise.resolve(XL):new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';sc.onload=()=>ok(XL=window.XLSX);sc.onerror=no;document.head.appendChild(sc)});
 function xlSheets(){
-  const eq=items.map(it=>{const n=outNow(it.id),bk=broken(it.id);return {'분류':it.cat,'장비 이름':it.name,'제품명':it.model||'','전체 수량':it.total,'창고에 있음':it.total-n,'밖에 나감':n,'고장':bk,'창고':it.bldg,'자리':it.loc,'구성 품목':it.parts,'스펙':it.spec||'','메모':it.memo,'세트':kitItems.filter(x=>x.item_id===it.id).map(x=>kitOf(x.kit_id).name+' '+x.qty).join(', ')}});
+  const eq=items.map(it=>{const n=outNow(it.id),bk=broken(it.id);return {'분류':it.cat,'장비 이름':it.name,'제품명':it.model||'','어떤 효과':it.effect||'','전체 수량':it.total,'창고에 있음':it.total-n,'밖에 나감':n,'고장':bk,'창고':it.bldg,'자리':it.loc,'구성 품목':it.parts,'스펙':it.spec||'','메모':it.memo,'세트':kitItems.filter(x=>x.item_id===it.id).map(x=>kitOf(x.kit_id).name+' '+x.qty).join(', ')}});
   const kt=kits.flatMap(k=>kitRows(k.id).map(r=>({'세트':k.name,'장비 이름':itemOf(r.item_id).name,'수량':r.qty,'세트 메모':k.memo})));
   const bk=bookings.map(b=>({'공연':showOf(b.show_id).name,'장비 이름':itemOf(b.item_id).name,'수량':b.qty,'세트':b.kit_id?kitOf(b.kit_id).name:'','가져가는 날':b.date_from,'돌려주는 날':b.date_to,'상태':b.state,'마지막 손댄 사람':b.updated_by||''})).sort((a,b)=>(a['공연']+a['가져가는 날']).localeCompare(b['공연']+b['가져가는 날']));
   const fx=issues.map(x=>({'종류':x.kind,'장비':x.kind==='소모품'?'':itemOf(x.item_id).name,'수량':x.qty,'빠진 품목':x.parts,'내용':x.note,'상태':x.status,'접수':x.who,'맡은 사람':x.handler||'','희망일':x.due||'','접수일':String(x.created_at||'').slice(0,10)}));
@@ -600,7 +602,7 @@ function itemsView(){
   ${hasB?`<select id="blsel" style="flex:0 1 120px" aria-label="창고 동">${['전체','A동','B동'].map(b=>`<option value="${b}" ${bl===b?'selected':''}>${b==='전체'?'A·B동 전체':b}</option>`).join('')}</select>`:''}</div>`:''}
   <div class="pgrid">${list.map(it=>{
     const n=outNow(it.id),iss=openIss(it.id).length;
-    return `<button class="pcard" data-item="${it.id}">${phBox(it)}<span class="pbody"><b>${esc(it.name)}</b>
+    return `<button class="pcard" data-item="${it.id}">${phBox(it)}<span class="pbody"><b>${esc(it.name)}</b>${it.effect?`<span class="peff">${esc(it.effect)}</span>`:''}
       <span class="row"><span class="chip ${n?'out':''}">창고 ${it.total-n}/${it.total}</span>${iss?`<span class="chip bad">수리 ${iss}</span>`:''}</span></span></button>`}).join('')||`<div class="empty">${items.length?'찾는 장비가 없어요.':'아직 장비가 없어요. 장비 넣기를 눌러 주세요.'}</div>`}</div>`;
 }
 function kitForm(){
@@ -623,6 +625,7 @@ const itemDlg=id=>()=>{const it=itemOf(id),n=outNow(id),bs=bookings.filter(b=>b.
   <p class="mute" style="margin:0 0 12px">${esc(it.cat)} · ${esc(it.bldg)}${it.loc?' '+esc(it.loc):''}${it.memo?' · '+esc(it.memo):''}</p>
   ${it.photos&&it.photos.length?`<div class="gallery">${it.photos.map(p=>`<img src="${esc(photoUrl(p))}" alt="${esc(it.name)} 사진" data-zoom="${esc(p)}">`).join('')}</div>`:`<p class="mute">사진이 없어요. 고치기에서 넣을 수 있어요.</p>`}
   <div class="row" style="gap:24px;margin-bottom:12px"><div><div class="big">${it.total-n-bk}</div><span class="mute">바로 쓸 수 있음</span></div><div><div class="big">${n}</div><span class="mute">밖에 나감</span></div>${bk?`<div><div class="big" style="color:var(--bad)">${bk}</div><span class="mute">고장</span></div>`:''}</div>
+  ${it.effect?`<p class="effect">${esc(it.effect)}</p>`:''}
   ${it.model?`<p style="margin:0 0 6px"><span class="mute">제품명</span> <b>${esc(it.model)}</b></p>`:''}
   ${it.spec?`<p class="mute" style="margin:0 0 4px">스펙</p><p class="spec">${esc(it.spec)}</p>`:''}
   ${it.parts?`<p style="margin:0 0 10px"><span class="mute">구성 품목</span> ${esc(it.parts)}</p>`:''}
@@ -641,6 +644,7 @@ function itemForm(it={}){
   <div style="flex:0 1 100px"><label for="itot">전체 수량</label><input id="itot" type="number" min="0" inputmode="numeric" value="${it.total??1}"></div></div>
   <label for="iloc">자리</label><input id="iloc" value="${esc(it.loc)}" placeholder="예: 2번 선반">
   <label for="iparts">구성 품목</label><input id="iparts" value="${esc(it.parts)}" placeholder="쉼표로 나눠 적기. 예: 본체, 전원선, 클램프, 안전줄">
+  ${'effect' in (items[0]||{})?`<label for="ieff">어떤 효과</label><textarea id="ieff" style="min-height:64px" placeholder="한두 줄로. 예: 넓은 면을 고르게 색으로 물들임">${esc(it.effect)}</textarea>`:''}
   ${hasSpec()?`<label for="ispec">스펙</label><textarea id="ispec" placeholder="한 줄에 하나씩. 예: 출력 200W">${esc(it.spec)}</textarea>`:''}
   <label for="imemo">메모</label><input id="imemo" value="${esc(it.memo)}">
   <p class="err" id="ferr"></p>
@@ -900,7 +904,7 @@ document.addEventListener('submit',async e=>{
   if(f.id==='fit'){
     if(pend.add.length)btn.textContent='사진 올리는 중…';
     const up=await uploadAll(pend.add.map(x=>x.file),'items');
-    const row={name:v('iname'),cat:v('icat')||'기타',bldg:v('ibl')||'A동',total:Math.max(0,+v('itot')||0),loc:v('iloc'),memo:v('imemo'),parts:v('iparts'),photos:[...pend.keep,...up]};if(hasSpec()){row.model=v('imodel');row.spec=(f.querySelector('#ispec')?.value||'').trim()}
+    const row={name:v('iname'),cat:v('icat')||'기타',bldg:v('ibl')||'A동',total:Math.max(0,+v('itot')||0),loc:v('iloc'),memo:v('imemo'),parts:v('iparts'),photos:[...pend.keep,...up]};if(hasSpec()){row.model=v('imodel');row.spec=(f.querySelector('#ispec')?.value||'').trim()}if('effect' in (items[0]||{}))row.effect=(f.querySelector('#ieff')?.value||'').trim();
     if(up.length<pend.add.length){btn.textContent='저장';btn.disabled=false;$('ferr').textContent='사진 일부를 올리지 못했어요. 다시 눌러 주세요.';pend.add=pend.add.slice(up.length);pend.keep=row.photos;drawPh();return}
     const old=f.dataset.id?itemOf(f.dataset.id).photos||[]:[],gone=old.filter(p=>!row.photos.includes(p)&&!/^equip\//.test(p));
     r=f.dataset.id?await sb.from('items').update(row).eq('id',f.dataset.id):await sb.from('items').insert(row);
