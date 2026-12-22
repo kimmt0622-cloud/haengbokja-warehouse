@@ -550,6 +550,27 @@ function returnDlg(showId){
   <p class="err" id="ferr"></p>
   <div class="row"><button class="btn">반납 완료</button><button type="button" class="btn ghost" data-close>취소</button></div></form>`;
 }
+/* 엑셀로 받기: 장비·세트·반출·수리 네 장 */
+let XL=null;
+const loadXL=()=>XL?Promise.resolve(XL):new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';sc.onload=()=>ok(XL=window.XLSX);sc.onerror=no;document.head.appendChild(sc)});
+function xlSheets(){
+  const eq=items.map(it=>{const n=outNow(it.id),bk=broken(it.id);return {'분류':it.cat,'장비 이름':it.name,'제품명':it.model||'','전체 수량':it.total,'창고에 있음':it.total-n,'밖에 나감':n,'고장':bk,'창고':it.bldg,'자리':it.loc,'구성 품목':it.parts,'스펙':it.spec||'','메모':it.memo,'세트':kitItems.filter(x=>x.item_id===it.id).map(x=>kitOf(x.kit_id).name+' '+x.qty).join(', ')}});
+  const kt=kits.flatMap(k=>kitRows(k.id).map(r=>({'세트':k.name,'장비 이름':itemOf(r.item_id).name,'수량':r.qty,'세트 메모':k.memo})));
+  const bk=bookings.map(b=>({'공연':showOf(b.show_id).name,'장비 이름':itemOf(b.item_id).name,'수량':b.qty,'세트':b.kit_id?kitOf(b.kit_id).name:'','가져가는 날':b.date_from,'돌려주는 날':b.date_to,'상태':b.state,'마지막 손댄 사람':b.updated_by||''})).sort((a,b)=>(a['공연']+a['가져가는 날']).localeCompare(b['공연']+b['가져가는 날']));
+  const fx=issues.map(x=>({'종류':x.kind,'장비':x.kind==='소모품'?'':itemOf(x.item_id).name,'수량':x.qty,'빠진 품목':x.parts,'내용':x.note,'상태':x.status,'접수':x.who,'맡은 사람':x.handler||'','희망일':x.due||'','접수일':String(x.created_at||'').slice(0,10)}));
+  return [['장비 목록',eq],['세트',kt],['공연별 반출',bk],['수리·소모품',fx]];
+}
+async function downloadXL(btn){
+  const name=`행복자 장비 ${S(TODAY)}`,sheets=xlSheets();btn.disabled=true;btn.textContent='만드는 중…';
+  try{const X=await loadXL(),wb=X.utils.book_new();
+    for(const [nm,rows] of sheets){const ws=X.utils.json_to_sheet(rows.length?rows:[{'':'없음'}]);ws['!cols']=Object.keys(rows[0]||{'':1}).map(k=>({wch:Math.min(40,Math.max(8,k.length*2,...rows.map(r=>String(r[k]??'').length+2)))}));X.utils.book_append_sheet(wb,ws,nm)}
+    X.writeFile(wb,name+'.xlsx');
+  }catch(e){ /* 엑셀 도구를 못 불러오면 장비 목록만 CSV로 */
+    const rows=sheets[0][1],keys=Object.keys(rows[0]||{}),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[keys.map(q).join(','),...rows.map(r=>keys.map(k=>q(r[k])).join(','))].join('\r\n')],{type:'text/csv'}));a.download=name+'.csv';a.click();
+  }
+  btn.disabled=false;btn.textContent='엑셀로 받기';logIt('장비 목록 엑셀로 받음');
+}
 /* 장비 칸: 사진 위주 */
 function itemsView(){
   const cats=['전체',...CATS,...[...new Set(items.map(i=>i.cat))].filter(c=>!CATS.includes(c))];
@@ -563,7 +584,7 @@ function itemsView(){
     <span class="mute" style="display:block">${rs.map(r=>esc(itemOf(r.item_id).name)+' '+r.qty).join(', ')||'비어 있어요'}</span></button>`}).join('')||'<div class="empty">아직 세트가 없어요. 세트 만들기를 눌러 주세요.</div>'}</div>`;
   const list=items.filter(i=>(cat==='전체'||i.cat===cat)&&(bl==='전체'||i.bldg===bl)&&(i.name+(i.model||'')+i.loc+i.cat).includes(q));
   const hasB=items.some(i=>i.bldg==='B동');
-  return `<div class="top"><h2>장비</h2><button class="btn" data-new="item">장비 넣기</button></div>${seg}
+  return `<div class="top"><h2>장비</h2><div class="row" style="gap:6px"><button class="btn ghost" data-xlsx>엑셀로 받기</button><button class="btn" data-new="item">장비 넣기</button></div></div>${seg}
   <div class="catbar" role="group" aria-label="분류">${cats.map(c=>`<button data-catb="${esc(c)}" class="${cat===c?'on':''}">${esc(c)}<span>${cc(c)}</span></button>`).join('')}</div>
   ${items.length?`<div class="row" style="margin:10px 0 12px"><input id="q" placeholder="장비 이름이나 제품명으로 찾기" value="${esc(q)}" style="flex:1 1 200px">
   ${hasB?`<select id="blsel" style="flex:0 1 120px" aria-label="창고 동">${['전체','A동','B동'].map(b=>`<option value="${b}" ${bl===b?'selected':''}>${b==='전체'?'A·B동 전체':b}</option>`).join('')}</select>`:''}</div>`:''}
@@ -760,6 +781,7 @@ document.addEventListener('click',async e=>{
   if(d.kadd){dropSrc('kit:'+d.kadd);return}
   if(d.lm){const {kit,item}=unkey(d.lm);if(+d.d>0)addLine(kit,item,1);else{pick.lines[d.lm]=Math.max(0,(pick.lines[d.lm]||0)-1);if(!pick.lines[d.lm])delete pick.lines[d.lm]}pick.msg='';redrawPick();return}
   if(d.imode){itemsMode=d.imode;render();return}
+  if('xlsx' in d){downloadXL(t);return}
   if(d.new==='kit')return openKit();
   if(d.kit)return openKit(d.kit);
   if(d.kcat){kitEdit.cat=d.kcat;redrawKit();return}
