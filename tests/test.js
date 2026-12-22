@@ -20,7 +20,7 @@ const path=require('path');const OUT=process.env.OUT||'/tmp/t';
   await p.click('[data-new=item]');await p.fill('#iname',nm);await p.selectOption('#icat',c);await p.fill('#itot',tot);if(c==='음향'&&nm==='무선 마이크'){await p.fill('#imodel','젠하이저 EW-D');await p.fill('#ispec','주파수 대역 A\n배터리 AA 2개')}if(parts)await p.fill('#iparts',parts);await sub('#fit');await w();}
  console.log('spec:',await p.evaluate(()=>JSON.stringify(window.__db().items.map(i=>i.model+'/'+i.spec))));console.log('cats:',(await p.textContent('.catbar')).replace(/\s+/g,' '));await p.click('[data-catb=음향]');console.log('음향 list:',await p.locator('[data-item]').count());await p.click('[data-catb=전체]');await p.screenshot({path:OUT+'/items.png'});
  // 부자재
- await p.click('[data-catb=부자재]');await p.click('[data-new=misc]');await p.fill('#iname','DMX 케이블 3M');await p.fill('#itot','20');await sub('#fit');await w();
+ await p.click('[data-catb=부자재]');for(const [nm,t] of [['DMX 케이블 3M (5핀)','20'],['DMX 케이블 15M (5핀)','10'],['DMX 케이블 1M (투어세트용)','10'],['멀티탭','5']]){await p.click('[data-new=misc]');await p.fill('#iname',nm);await p.fill('#itot',t);await sub('#fit');await w();}
  await p.click('[data-mcat="조명 부자재"]');console.log('misc:',(await p.textContent('main')).replace(/\s+/g,' ').slice(-90));await p.screenshot({path:OUT+'/misc.png',fullPage:true});
  await p.click('[data-mcat="전체"]');await p.click('[data-catb=조명]');console.log('gear count:',await p.locator('[data-item]').count());await p.click('[data-catb=전체]');
  // 사진

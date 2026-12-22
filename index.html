@@ -178,6 +178,8 @@ dialog{max-height:90vh}.dlg{max-height:90vh;overflow:auto}
 .pbody b{font-size:15px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pbody .row{gap:4px}
 .effect{margin:0 0 12px;padding:10px 12px;border-left:4px solid var(--red2);background:var(--soft);border-radius:0 10px 10px 0;font-size:15px;white-space:pre-wrap}
+.len{display:inline-block;min-width:3.2em;font-weight:700;font-variant-numeric:tabular-nums}
+.lgrp .prow{padding-left:8px}
 .peff{font-size:13px;color:var(--mute);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .spec{white-space:pre-wrap;background:var(--soft);border-radius:10px;padding:10px 12px;font-size:15px;margin:0 0 12px}
 textarea{width:100%;min-height:96px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
@@ -576,6 +578,15 @@ async function downloadXL(btn){
   btn.disabled=false;btn.textContent='엑셀로 받기';logIt('장비 목록 엑셀로 받음');
 }
 /* 장비 칸: 사진 위주 */
+/* 부자재 선: 이름의 「종류 + 길이(M)」로 묶어 길이 순으로 보여 줌 */
+const lenOf=n=>{const m=String(n).match(/^(.*?)\s+(\d+(?:\.\d+)?)\s*[mM](?![a-zA-Z])\s*(.*)$/);return m?{type:m[1].trim(),len:+m[2],rest:m[3].trim()}:null};
+function miscGroups(list,row){
+  const types=[...new Set(list.map(i=>lenOf(i.name)?.type).filter(Boolean))],groups={},solo=[];
+  for(const it of list){const l=lenOf(it.name),t=l?l.type:types.find(t=>it.name.startsWith(t+' '));if(t)(groups[t]=groups[t]||[]).push(it);else solo.push(it)}
+  const key=it=>lenOf(it.name)?.len??1e9;
+  return Object.entries(groups).sort((a,b)=>a[0].localeCompare(b[0])).map(([t,g])=>`<div class="lgrp"><p class="grp" style="margin:10px 0 2px">${esc(t)} <span class="mute">${g.length}종 · ${g.reduce((a,i)=>a+i.total,0)}개</span></p>
+    ${g.sort((a,b)=>key(a)-key(b)).map(it=>row(it,t)).join('')}</div>`).join('')+solo.map(it=>row(it)).join('');
+}
 function itemsView(){
   const gear=items.filter(i=>!isMisc(i.cat)),misc=items.filter(i=>isMisc(i.cat)),MB='부자재';
   const cats=['전체',...CATS,...[...new Set(gear.map(i=>i.cat))].filter(c=>!CATS.includes(c)),MB];
@@ -591,7 +602,8 @@ function itemsView(){
   const card=it=>{const n=outNow(it.id),iss=openIss(it.id).length;
     return `<button class="pcard" data-item="${it.id}">${phBox(it)}<span class="pbody"><b>${esc(it.name)}</b>${it.effect?`<span class="peff">${esc(it.effect)}</span>`:''}
       <span class="row"><span class="chip ${n?'out':''}">창고 ${it.total-n}/${it.total}</span>${iss?`<span class="chip bad">수리 ${iss}</span>`:''}</span></span></button>`};
-  const row=it=>{const n=outNow(it.id);return `<button class="prow link" style="width:100%;text-decoration:none" data-item="${it.id}">${thumb(it.photos)}<span class="pn"><b>${esc(it.name)}</b><span class="mute">${esc(it.cat.replace(' 부자재',''))}${it.loc?' · '+esc(it.loc):''}</span></span><span class="chip ${n?'out':''}">창고 ${it.total-n}/${it.total}</span></button>`};
+  const row=(it,t)=>{const n=outNow(it.id),l=lenOf(it.name),lab=t?(l?`<span class="len">${l.len}M</span>${l.rest?' '+esc(l.rest):''}`:esc(it.name.slice(t.length).trim())):esc(it.name);
+    return `<button class="prow link" style="width:100%;text-decoration:none" data-item="${it.id}">${t?'':thumb(it.photos)}<span class="pn"><b>${t?lab:esc(it.name)}</b><span class="mute">${esc(it.cat.replace(' 부자재',''))}${it.loc?' · '+esc(it.loc):''}</span></span><span class="chip ${n?'out':''}">창고 ${it.total-n}/${it.total}</span></button>`};
   const hasB=items.some(i=>i.bldg==='B동');
   const head=`<div class="top"><h2>장비</h2><div class="row" style="gap:6px"><button class="btn ghost" data-xlsx>엑셀로 받기</button><button class="btn" data-new="${cat===MB?'misc':'item'}">${cat===MB?'부자재 넣기':'장비 넣기'}</button></div></div>${seg}
   <div class="catbar" role="group" aria-label="분류">${cats.map(c=>`<button data-catb="${esc(c)}" class="${cat===c?'on':''}">${esc(c)}<span>${cc(c)}</span></button>`).join('')}</div>`;
@@ -603,12 +615,12 @@ function itemsView(){
     return `${head}
     <div class="chips" role="group" aria-label="부자재 분류" style="margin-top:10px">${mc.map(c=>`<button data-mcat="${esc(c)}" class="${mcat===c?'on':''}">${esc(c==='전체'?'전체':c.replace(' 부자재',''))} <span class="mute">${c==='전체'?misc.length:misc.filter(i=>i.cat===c).length}</span></button>`).join('')}</div>
     ${search}
-    <div class="card" style="padding:4px 12px">${ml.map(row).join('')||`<p class="mute">${misc.length?'찾는 게 없어요.':'아직 부자재가 없어요.'}</p>`}</div>`;
+    <div class="card" style="padding:4px 12px">${miscGroups(ml,row)||`<p class="mute">${misc.length?'찾는 게 없어요.':'아직 부자재가 없어요.'}</p>`}</div>`;
   }
   const list=gear.filter(i=>(cat==='전체'||i.cat===cat)&&hit(i)),ml=cat==='전체'?misc.filter(hit):[];
   return `${head}${search}
   <div class="pgrid">${list.map(card).join('')||(ml.length?'':`<div class="empty">${items.length?'찾는 장비가 없어요.':'아직 장비가 없어요. 장비 넣기를 눌러 주세요.'}</div>`)}</div>
-  ${ml.length?`<h3 style="margin:18px 0 8px">부자재 <span class="mute">${ml.length}</span></h3><div class="card" style="padding:4px 12px">${ml.map(row).join('')}</div>`:''}`;
+  ${ml.length?`<h3 style="margin:18px 0 8px">부자재 <span class="mute">${ml.length}</span></h3><div class="card" style="padding:4px 12px">${miscGroups(ml,row)}</div>`:''}`;
 }
 function kitForm(){
   const k=kitEdit,list=items.filter(i=>k.cat==='전체'||i.cat===k.cat);
