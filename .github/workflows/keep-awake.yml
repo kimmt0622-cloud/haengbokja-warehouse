@@ -1,0 +1,15 @@
+# 무료 Supabase는 일주일 동안 쓰지 않으면 잠든다. 하루 한 번 가볍게 불러 깨워 둔다.
+name: 저장 서버 깨워 두기
+on:
+  schedule:
+    - cron: '17 21 * * *'   # 매일 아침 6시 17분 (한국 시간)
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 저장 서버 부르기
+        run: |
+          curl -sS -o /dev/null -w '%{http_code}\n' \
+            -H 'apikey: sb_publishable_lNOVOixjgBjB33BpwGUkiA_mnZjbmNN' \
+            'https://xhmutxfufewbbknzzlyb.supabase.co/rest/v1/works?select=id&limit=1'
