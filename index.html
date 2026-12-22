@@ -181,6 +181,7 @@ dialog{max-height:90vh}.dlg{max-height:90vh;overflow:auto}
 .thumb.sm{width:40px;height:40px;border-radius:8px}
 .len{display:inline-block;min-width:3.2em;font-weight:700;font-variant-numeric:tabular-nums}
 .lgrp .prow{padding-left:8px}
+.kindh{margin:16px 0 8px;font-size:16px}
 .peff{font-size:13px;color:var(--mute);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .spec{white-space:pre-wrap;background:var(--soft);border-radius:10px;padding:10px 12px;font-size:15px;margin:0 0 12px}
 textarea{width:100%;min-height:96px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
@@ -326,7 +327,7 @@ async function load(){
     sb.from('works').select('*').order('sort')]);
   if(r.some(x=>x.error)){liveT.textContent='다시 연결 중';live.classList.remove('on');if(!load.retry){load.retry=1;if(await rejoin()){load.retry=0;return load()}}return}
   load.retry=0;
-  [items,shows,bookings,logs,issues,notes,cmts,works]=r.map(x=>x.data);
+  [items,shows,bookings,logs,issues,notes,cmts,works]=r.map(x=>x.data);items.sort(itemCmp);
   const k=await Promise.all([sb.from('kits').select('*').order('name'),sb.from('kit_items').select('*')]);
   kitsOk=!k[0].error;kits=k[0].error?[]:k[0].data;kitItems=k[1].error?[]:k[1].data;
   if(isAdmin){const m=await sb.from('members').select('*').order('created_at');if(!m.error)members=m.data}
@@ -579,6 +580,9 @@ async function downloadXL(btn){
   btn.disabled=false;btn.textContent='엑셀로 받기';logIt('장비 목록 엑셀로 받음');
 }
 /* 장비 칸: 사진 위주 */
+/* 장비 순서: 분류(조명·음향·부자재) → 종류 순서(ord) → 이름. 예: 음향은 콘솔·마이크·스피커 */
+const catRank=c=>{const i=[...CATS,...MISCS].indexOf(c);return i<0?99:i};
+const itemCmp=(a,b)=>catRank(a.cat)-catRank(b.cat)||(a.ord??100)-(b.ord??100)||a.name.localeCompare(b.name);
 /* 부자재 선: 이름의 「종류 + 길이(M)」로 묶어 길이 순으로 보여 줌 */
 const lenOf=n=>{const m=String(n).match(/^(.*?)\s+(\d+(?:\.\d+)?)\s*[mM](?![a-zA-Z])\s*(.*)$/);return m?{type:m[1].trim(),len:+m[2],rest:m[3].trim()}:null};
 function miscGroups(list,row){
@@ -620,7 +624,9 @@ function itemsView(){
   }
   const list=gear.filter(i=>(cat==='전체'||i.cat===cat)&&hit(i)),ml=cat==='전체'?misc.filter(hit):[];
   return `${head}${search}
-  <div class="pgrid">${list.map(card).join('')||(ml.length?'':`<div class="empty">${items.length?'찾는 장비가 없어요.':'아직 장비가 없어요. 장비 넣기를 눌러 주세요.'}</div>`)}</div>
+  ${list.some(i=>i.kind)?(()=>{const gs=[];for(const it of list){const k=(cat==='전체'?it.cat+' · ':'')+(it.kind||'기타');let g=gs.find(x=>x.k===k);if(!g)gs.push(g={k,l:[]});g.l.push(it)}
+    return gs.map(g=>`<h3 class="kindh">${esc(g.k)} <span class="mute">${g.l.length}</span></h3><div class="pgrid">${g.l.map(card).join('')}</div>`).join('')})():''}
+  <div class="pgrid">${list.some(i=>i.kind)?'':list.map(card).join('')||(ml.length?'':`<div class="empty">${items.length?'찾는 장비가 없어요.':'아직 장비가 없어요. 장비 넣기를 눌러 주세요.'}</div>`)}</div>
   ${ml.length?`<h3 style="margin:18px 0 8px">부자재 <span class="mute">${ml.length}</span></h3><div class="card" style="padding:4px 12px">${miscGroups(ml,row)}</div>`:''}`;
 }
 function kitForm(){
@@ -656,6 +662,7 @@ function itemForm(it={}){
   return `<form id="fit" data-id="${it.id||''}"><h3>${it.id?'장비 고치기':'장비 넣기'}</h3>
   <label>사진</label>${(pend={keep:[...(it.photos||[])],add:[]},photoEdit())}
   <label for="iname">장비 이름</label><input id="iname" required value="${esc(it.name)}" placeholder="예: LED 파 조명">
+  ${'kind' in (items[0]||{})?`<label for="ikind">종류</label><input id="ikind" list="kinds" value="${esc(it.kind)}" placeholder="예: 콘솔, 마이크, 스피커, 무빙, LED 파"><datalist id="kinds">${[...new Set(items.map(i=>i.kind).filter(Boolean))].map(k=>`<option value="${esc(k)}">`).join('')}</datalist>`:''}
   ${hasSpec()?`<label for="imodel">제품명 (제조사·모델)</label><input id="imodel" value="${esc(it.model)}" placeholder="예: 베링거 X32 프로듀서">`:''}
   <div class="row"><div style="flex:1 1 130px"><label for="icat">분류</label><select id="icat">${[...new Set([...CATS,...MISCS,...items.map(i=>i.cat)])].map(x=>`<option ${x===c?'selected':''}>${esc(x)}</option>`).join('')}</select></div>
   <div style="flex:0 1 100px"><label for="ibl">창고</label><select id="ibl">${['A동','B동'].map(x=>`<option ${x===(it.bldg||BLDG[c]||'A동')?'selected':''}>${x}</option>`).join('')}</select></div>
@@ -923,6 +930,9 @@ document.addEventListener('submit',async e=>{
     if(pend.add.length)btn.textContent='사진 올리는 중…';
     const up=await uploadAll(pend.add.map(x=>x.file),'items');
     const row={name:v('iname'),cat:v('icat')||'기타',bldg:v('ibl')||'A동',total:Math.max(0,+v('itot')||0),loc:v('iloc'),memo:v('imemo'),parts:v('iparts'),photos:[...pend.keep,...up]};if(hasSpec()){row.model=v('imodel');row.spec=(f.querySelector('#ispec')?.value||'').trim()}if('effect' in (items[0]||{}))row.effect=(f.querySelector('#ieff')?.value||'').trim();
+    if('kind' in (items[0]||{})){row.kind=v('ikind');const old=f.dataset.id?itemOf(f.dataset.id):null;
+      if(!old||old.kind!==row.kind||old.cat!==row.cat){const same=items.filter(i=>i.cat===row.cat&&i.kind===row.kind&&i.id!==f.dataset.id),cm=items.filter(i=>i.cat===row.cat).map(i=>i.ord??100);
+        row.ord=same.length?Math.max(...same.map(i=>i.ord??100))+1:(row.kind?Math.floor(Math.max(0,...cm.filter(o=>o<100))/10)*10+11:100)}}
     if(up.length<pend.add.length){btn.textContent='저장';btn.disabled=false;$('ferr').textContent='사진 일부를 올리지 못했어요. 다시 눌러 주세요.';pend.add=pend.add.slice(up.length);pend.keep=row.photos;drawPh();return}
     const old=f.dataset.id?itemOf(f.dataset.id).photos||[]:[],gone=old.filter(p=>!row.photos.includes(p)&&!/^equip\//.test(p));
     r=f.dataset.id?await sb.from('items').update(row).eq('id',f.dataset.id):await sb.from('items').insert(row);

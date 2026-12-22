@@ -1,7 +1,7 @@
 window.supabase={createClient(){
  const db={items:[],shows:[],bookings:[],logs:[],issues:[],notes:[],issue_comments:[],members:[],kits:[],kit_items:[],works:[{id:'w1',name:'오즈',genre:'청소년 뮤지컬',sort:1},{id:'w2',name:'넌 특별하단다',genre:'가족 뮤지컬',sort:2}]};let n=1;const subs=[];window.__db=()=>db;
  const fire=()=>subs.forEach(f=>f());
- const defs={bookings:{state:'예약'},issues:{status:'접수'},shows:{stage:'준비 중'},notes:{done:false},items:{bldg:'A동',parts:'',memo:'',loc:'',model:'',spec:'',effect:''}};
+ const defs={bookings:{state:'예약'},issues:{status:'접수'},shows:{stage:'준비 중'},notes:{done:false},items:{bldg:'A동',parts:'',memo:'',loc:'',model:'',spec:'',effect:'',kind:'',ord:100}};
  function q(t){let op='select',row=null,ids=null,ret=false;const p={
   select(){ret=true;return p},order(){return p},limit(){return p},
   insert(r){op='ins';row=r;return p},update(r){op='upd';row=r;return p},delete(){op='del';return p},
