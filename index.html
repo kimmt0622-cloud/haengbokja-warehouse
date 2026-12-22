@@ -178,6 +178,7 @@ dialog{max-height:90vh}.dlg{max-height:90vh;overflow:auto}
 .pbody b{font-size:15px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pbody .row{gap:4px}
 .effect{margin:0 0 12px;padding:10px 12px;border-left:4px solid var(--red2);background:var(--soft);border-radius:0 10px 10px 0;font-size:15px;white-space:pre-wrap}
+.thumb.sm{width:40px;height:40px;border-radius:8px}
 .len{display:inline-block;min-width:3.2em;font-weight:700;font-variant-numeric:tabular-nums}
 .lgrp .prow{padding-left:8px}
 .peff{font-size:13px;color:var(--mute);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -584,7 +585,7 @@ function miscGroups(list,row){
   const types=[...new Set(list.map(i=>lenOf(i.name)?.type).filter(Boolean))],groups={},solo=[];
   for(const it of list){const l=lenOf(it.name),t=l?l.type:types.find(t=>it.name.startsWith(t+' '));if(t)(groups[t]=groups[t]||[]).push(it);else solo.push(it)}
   const key=it=>lenOf(it.name)?.len??1e9;
-  return Object.entries(groups).sort((a,b)=>a[0].localeCompare(b[0])).map(([t,g])=>`<div class="lgrp"><p class="grp" style="margin:10px 0 2px">${esc(t)} <span class="mute">${g.length}종 · ${g.reduce((a,i)=>a+i.total,0)}개</span></p>
+  return Object.entries(groups).sort((a,b)=>a[0].localeCompare(b[0])).map(([t,g])=>`<div class="lgrp"><p class="grp" style="margin:10px 0 2px;display:flex;align-items:center;gap:8px">${thumb((g.find(i=>i.photos&&i.photos.length)||{}).photos,'thumb sm')}<span>${esc(t)} <span class="mute">${g.length}종 · ${g.reduce((a,i)=>a+i.total,0)}개</span></span></p>
     ${g.sort((a,b)=>key(a)-key(b)).map(it=>row(it,t)).join('')}</div>`).join('')+solo.map(it=>row(it)).join('');
 }
 function itemsView(){
